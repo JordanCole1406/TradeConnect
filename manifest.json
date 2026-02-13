@@ -1,0 +1,42 @@
+{
+    "name": "TradeConnect",
+    "short_name": "TradeConnect",
+    "description": "Find and book trusted local tradesmen and service providers instantly.",
+    "start_url": "/index.html",
+    "display": "standalone",
+    "background_color": "#f0f4f8",
+    "theme_color": "#1a73e8",
+    "orientation": "portrait-primary",
+    "scope": "/",
+    "icons": [
+        {
+            "src": "icons/icon-192.svg",
+            "sizes": "192x192",
+            "type": "image/svg+xml",
+            "purpose": "any maskable"
+        },
+        {
+            "src": "icons/icon-512.svg",
+            "sizes": "512x512",
+            "type": "image/svg+xml",
+            "purpose": "any maskable"
+        }
+    ],
+    "categories": [
+        "business",
+        "lifestyle"
+    ],
+    "screenshots": [],
+    "shortcuts": [
+        {
+            "name": "Browse Services",
+            "url": "/index.html#browse",
+            "description": "Find service providers near you"
+        },
+        {
+            "name": "My Requests",
+            "url": "/index.html#requests",
+            "description": "View your service requests"
+        }
+    ]
+}

@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TradeConnect — Find Trusted Tradesmen Near You</title>
+    <!-- SECURITY: Content Security Policy to prevent XSS and data injection -->
+    <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; img-src 'self' data: https://images.unsplash.com https://unpkg.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self';">
+    <!-- SECURITY: Prevent MIME type sniffing -->
+    <meta http-equiv="X-Content-Type-Options" content="nosniff">
+    <!-- SECURITY: Control referrer information -->
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta name="description"
+        content="TradeConnect connects you with trusted local tradesmen and service providers. Book plumbers, electricians, cleaners, and more in minutes.">
+    <!-- PWA Meta Tags -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#1a73e8">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="TradeConnect">
+    <link rel="apple-touch-icon" href="icons/icon-192.svg">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+    <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+
+    <!-- ===== TOP NAVIGATION ===== -->
+    <nav id="main-nav">
+        <div class="nav-inner">
+            <div class="nav-brand">
+                <div class="brand-icon">
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path
+                            d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
+                    </svg>
+                </div>
+                <span class="brand-text">Trade<span class="brand-accent">Connect</span></span>
+            </div>
+            <div class="nav-tabs" id="nav-tabs">
+                <button class="nav-tab active" data-mode="customer" id="tab-customer">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                        <circle cx="12" cy="7" r="4" />
+                    </svg>
+                    Customer
+                </button>
+                <button class="nav-tab" data-mode="provider" id="tab-provider">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path
+                            d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
+                    </svg>
+                    Service Provider
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- ===== TOAST NOTIFICATION ===== -->
+    <div id="toast-container"></div>
+
+    <!-- ============================================= -->
+    <!-- ===== CUSTOMER VIEWS ======================== -->
+    <!-- ============================================= -->
+    <main id="customer-area">
+
+        <!-- HERO + CATEGORY GRID -->
+        <section id="view-categories" class="view active">
+            <div class="hero">
+                <div class="hero-content">
+                    <h1>Find Trusted <span class="gradient-text">Tradesmen</span> Near You</h1>
+                    <p class="hero-subtitle">Connect with top-rated service providers in your area. Fast, reliable, and
+                        hassle-free.</p>
+                    <div class="hero-stats">
+                        <div class="stat"><span class="stat-num" id="stat-providers">0</span><span
+                                class="stat-label">Providers</span></div>
+                        <div class="stat"><span class="stat-num" id="stat-jobs">0</span><span class="stat-label">Jobs
+                                Done</span></div>
+                        <div class="stat"><span class="stat-num" id="stat-rating">4.8</span><span class="stat-label">Avg
+                                Rating</span></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- INTERACTIVE MAP -->
+            <div class="map-section">
+                <div class="container">
+                    <div class="map-header">
+                        <h2 class="section-title">Providers Near You</h2>
+                        <div class="map-actions">
+                            <button class="btn btn-sm btn-outline" id="btn-locate-me">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <circle cx="12" cy="12" r="3" />
+                                    <path
+                                        d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" />
+                                </svg>
+                                My Location
+                            </button>
+                            <button class="btn btn-sm btn-secondary" id="btn-toggle-map-size">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <polyline points="15 3 21 3 21 9" />
+                                    <polyline points="9 21 3 21 3 15" />
+                                    <line x1="21" y1="3" x2="14" y2="10" />
+                                    <line x1="3" y1="21" x2="10" y2="14" />
+                                </svg>
+                                Expand
+                            </button>
+                        </div>
+                    </div>
+                    <div class="map-filter-chips" id="map-filter-chips">
+                        <button class="map-chip active" data-cat="all">All</button>
+                        <!-- populated by JS -->
+                    </div>
+                </div>
+                <div class="map-container" id="map-container">
+                    <div id="provider-map"></div>
+                </div>
+            </div>
+
+            <div class="container">
+                <h2 class="section-title">Browse by Category</h2>
+                <div class="category-grid" id="category-grid">
+                    <!-- populated by JS -->
+                </div>
+            </div>
+        </section>
+
+        <!-- SUB-CATEGORIES (within a group) -->
+        <section id="view-subcategories" class="view">
+            <div class="container">
+                <button class="back-btn" id="btn-back-groups">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="15 18 9 12 15 6" />
+                    </svg>
+                    All Services
+                </button>
+                <div class="subcategory-header">
+                    <h2 class="section-title" id="subcategory-group-title">Home Services</h2>
+                    <p class="section-subtitle" id="subcategory-group-desc">Essential home maintenance & repair</p>
+                </div>
+                <div class="category-grid" id="subcategory-grid">
+                    <!-- populated by JS -->
+                </div>
+            </div>
+        </section>
+
+        <!-- PROVIDERS LIST (per category) -->
+        <section id="view-providers" class="view">
+            <div class="container">
+                <button class="back-btn" id="btn-back-categories">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="15 18 9 12 15 6" />
+                    </svg>
+                    All Categories
+                </button>
+                <div class="providers-header">
+                    <h2 class="section-title" id="providers-category-title">Plumbing</h2>
+                    <span class="provider-count" id="provider-count">0 providers available</span>
+                </div>
+                <div class="provider-grid" id="provider-grid">
+                    <!-- populated by JS -->
+                </div>
+            </div>
+        </section>
+
+        <!-- SERVICE REQUEST FORM -->
+        <section id="view-request-form" class="view">
+            <div class="container container-sm">
+                <button class="back-btn" id="btn-back-providers">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="15 18 9 12 15 6" />
+                    </svg>
+                    Back to Providers
+                </button>
+                <div class="form-card">
+                    <div class="form-card-header">
+                        <h2>Request Service</h2>
+                        <p>Fill in the details below to submit your request</p>
+                    </div>
+                    <!-- Provider summary -->
+                    <div class="selected-provider-card" id="selected-provider-card">
+                        <!-- populated by JS -->
+                    </div>
+                    <form id="request-form" novalidate>
+                        <div class="form-group">
+                            <label for="request-description">Job Description <span class="required">*</span></label>
+                            <textarea id="request-description" placeholder="Describe the work you need done..." rows="4"
+                                maxlength="2000" required></textarea>
+                            <span class="form-error" id="error-description"></span>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="request-date">Preferred Date <span class="required">*</span></label>
+                                <input type="date" id="request-date" required>
+                                <span class="form-error" id="error-date"></span>
+                            </div>
+                            <div class="form-group">
+                                <label for="request-time">Preferred Time <span class="required">*</span></label>
+                                <input type="time" id="request-time" required>
+                                <span class="form-error" id="error-time"></span>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="request-hours">Estimated Hours <span class="required">*</span></label>
+                            <input type="number" id="request-hours" min="1" max="24" placeholder="e.g. 2" required>
+                            <span class="form-error" id="error-hours"></span>
+                        </div>
+                        <div class="cost-estimate" id="cost-estimate">
+                            <div class="cost-label">Estimated Cost</div>
+                            <div class="cost-value" id="cost-value">$0.00</div>
+                            <div class="cost-note">Based on provider's hourly rate</div>
+                        </div>
+                        <div class="form-group">
+                            <label for="request-address">Service Address <span class="required">*</span></label>
+                            <input type="text" id="request-address" placeholder="123 Main St, City" maxlength="200"
+                                required>
+                            <span class="form-error" id="error-address"></span>
+                        </div>
+                        <div class="form-group">
+                            <label for="request-phone">Contact Phone <span class="required">*</span></label>
+                            <input type="tel" id="request-phone" placeholder="(555) 123-4567" maxlength="20" required>
+                            <span class="form-error" id="error-phone"></span>
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-lg btn-full" id="btn-submit-request">
+                            Submit Request
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </section>
+
+        <!-- CUSTOMER: MY REQUESTS -->
+        <section id="view-my-requests" class="view">
+            <div class="container">
+                <button class="back-btn" id="btn-back-home">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="15 18 9 12 15 6" />
+                    </svg>
+                    Home
+                </button>
+                <h2 class="section-title">My Service Requests</h2>
+                <div class="requests-tabs">
+                    <button class="requests-tab active" data-filter="all" id="filter-all">All</button>
+                    <button class="requests-tab" data-filter="Pending" id="filter-pending">Pending</button>
+                    <button class="requests-tab" data-filter="Accepted" id="filter-accepted">Accepted</button>
+                    <button class="requests-tab" data-filter="In Progress" id="filter-inprogress">In Progress</button>
+                    <button class="requests-tab" data-filter="Completed" id="filter-completed">Completed</button>
+                </div>
+                <div class="requests-list" id="customer-requests-list">
+                    <!-- populated by JS -->
+                </div>
+            </div>
+        </section>
+
+        <!-- FLOATING ACTION: My Requests -->
+        <button class="fab" id="fab-my-requests" title="My Requests">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                <polyline points="14 2 14 8 20 8" />
+                <line x1="16" y1="13" x2="8" y2="13" />
+                <line x1="16" y1="17" x2="8" y2="17" />
+                <polyline points="10 9 9 9 8 9" />
+            </svg>
+            <span class="fab-badge" id="fab-badge">0</span>
+        </button>
+    </main>
+
+    <!-- ============================================= -->
+    <!-- ===== PROVIDER VIEWS ======================== -->
+    <!-- ============================================= -->
+    <main id="provider-area" class="hidden">
+
+        <!-- PROVIDER: PROFILE SETUP -->
+        <section id="view-provider-setup" class="view active">
+            <div class="container container-sm">
+                <div class="form-card">
+                    <div class="form-card-header">
+                        <div class="setup-icon">
+                            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                                <circle cx="12" cy="7" r="4" />
+                            </svg>
+                        </div>
+                        <h2>Set Up Your Provider Profile</h2>
+                        <p>Create your profile to start receiving service requests</p>
+                    </div>
+                    <form id="provider-profile-form" novalidate>
+                        <div class="form-group">
+                            <label for="provider-name">Full Name <span class="required">*</span></label>
+                            <input type="text" id="provider-name" placeholder="John Smith" maxlength="100" required>
+                            <span class="form-error" id="error-provider-name"></span>
+                        </div>
+                        <div class="form-group">
+                            <label for="provider-email">Email <span class="required">*</span></label>
+                            <input type="email" id="provider-email" placeholder="john@example.com" maxlength="100"
+                                required>
+                            <span class="form-error" id="error-provider-email"></span>
+                        </div>
+                        <div class="form-group">
+                            <label for="provider-phone">Phone <span class="required">*</span></label>
+                            <input type="tel" id="provider-phone" placeholder="(555) 123-4567" maxlength="20" required>
+                            <span class="form-error" id="error-provider-phone"></span>
+                        </div>
+                        <div class="form-group">
+                            <label>Service Categories <span class="required">*</span></label>
+                            <div class="checkbox-grid" id="provider-categories">
+                                <!-- populated by JS -->
+                            </div>
+                            <span class="form-error" id="error-provider-categories"></span>
+                        </div>
+                        <div class="form-group">
+                            <label for="provider-rate">Hourly Rate ($) <span class="required">*</span></label>
+                            <input type="number" id="provider-rate" min="15" max="500" placeholder="e.g. 65" required>
+                            <span class="form-error" id="error-provider-rate"></span>
+                        </div>
+                        <div class="form-group">
+                            <label for="provider-bio">Bio <span class="required">*</span></label>
+                            <textarea id="provider-bio" placeholder="Tell customers about your experience and skills..."
+                                maxlength="1000" rows="4" required></textarea>
+                            <span class="form-error" id="error-provider-bio"></span>
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-lg btn-full" id="btn-save-profile">
+                            Create Profile & Start
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </section>
+
+        <!-- PROVIDER: DASHBOARD -->
+        <section id="view-provider-dashboard" class="view">
+            <div class="container">
+                <!-- Provider header card -->
+                <div class="provider-dashboard-header" id="provider-dashboard-header">
+                    <!-- populated by JS -->
+                </div>
+
+                <!-- Quick Stats -->
+                <div class="dashboard-stats" id="dashboard-stats">
+                    <div class="dash-stat">
+                        <div class="dash-stat-value" id="dash-earnings">$0</div>
+                        <div class="dash-stat-label">Total Earnings</div>
+                    </div>
+                    <div class="dash-stat">
+                        <div class="dash-stat-value" id="dash-completed">0</div>
+                        <div class="dash-stat-label">Jobs Completed</div>
+                    </div>
+                    <div class="dash-stat">
+                        <div class="dash-stat-value" id="dash-pending">0</div>
+                        <div class="dash-stat-label">Pending Requests</div>
+                    </div>
+                    <div class="dash-stat">
+                        <div class="dash-stat-value" id="dash-active">0</div>
+                        <div class="dash-stat-label">Active Jobs</div>
+                    </div>
+                </div>
+
+                <!-- Dashboard tabs -->
+                <div class="dashboard-tabs">
+                    <button class="dash-tab active" data-dtab="incoming" id="dtab-incoming">
+                        Incoming Requests <span class="tab-badge" id="incoming-badge">0</span>
+                    </button>
+                    <button class="dash-tab" data-dtab="active" id="dtab-active">
+                        Active Jobs
+                    </button>
+                    <button class="dash-tab" data-dtab="history" id="dtab-history">
+                        Job History
+                    </button>
+                </div>
+
+                <!-- Incoming panel -->
+                <div class="dash-panel active" id="panel-incoming">
+                    <div class="jobs-list" id="incoming-requests-list">
+                        <!-- populated by JS -->
+                    </div>
+                </div>
+
+                <!-- Active panel -->
+                <div class="dash-panel" id="panel-active">
+                    <div class="jobs-list" id="active-jobs-list">
+                        <!-- populated by JS -->
+                    </div>
+                </div>
+
+                <!-- History panel -->
+                <div class="dash-panel" id="panel-history">
+                    <div class="jobs-list" id="history-jobs-list">
+                        <!-- populated by JS -->
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- ===== MODALS ===== -->
+
+    <!-- Confirmation Modal -->
+    <div class="modal-overlay" id="modal-confirm">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 id="confirm-title">Confirm Action</h3>
+                <button class="modal-close" id="btn-confirm-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p id="confirm-message">Are you sure?</p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" id="btn-confirm-cancel">Cancel</button>
+                <button class="btn btn-primary" id="btn-confirm-ok">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Review Modal -->
+    <div class="modal-overlay" id="modal-review">
+        <div class="modal">
+            <div class="modal-header">
+                <h3>Rate & Review</h3>
+                <button class="modal-close" id="btn-review-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="review-provider-info" id="review-provider-info">
+                    <!-- populated by JS -->
+                </div>
+                <div class="star-rating-input" id="star-rating-input">
+                    <span class="star-btn" data-star="1">★</span>
+                    <span class="star-btn" data-star="2">★</span>
+                    <span class="star-btn" data-star="3">★</span>
+                    <span class="star-btn" data-star="4">★</span>
+                    <span class="star-btn" data-star="5">★</span>
+                </div>
+                <span class="form-error" id="error-rating"></span>
+                <div class="form-group" style="margin-top:1rem">
+                    <label for="review-text">Your Review</label>
+                    <textarea id="review-text" placeholder="Share your experience..." rows="3"
+                        maxlength="500"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" id="btn-review-cancel">Cancel</button>
+                <button class="btn btn-primary" id="btn-review-submit">Submit Review</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Request Detail Modal -->
+    <div class="modal-overlay" id="modal-request-detail">
+        <div class="modal modal-lg">
+            <div class="modal-header">
+                <h3>Request Details</h3>
+                <button class="modal-close" id="btn-detail-close">&times;</button>
+            </div>
+            <div class="modal-body" id="request-detail-body">
+                <!-- populated by JS -->
+            </div>
+            <div class="modal-footer" id="request-detail-footer">
+                <!-- populated by JS -->
+            </div>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+    <script src="app.js"></script>
+</body>
+
+</html>
