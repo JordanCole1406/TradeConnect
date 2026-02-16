@@ -49,29 +49,29 @@
 
     const SAMPLE_PROVIDERS = [
         // Plumbing
-        { id: 'p1', name: 'Mike Johnson', categories: ['plumbing'], rate: 75, rating: 4.8, reviewCount: 124, bio: 'Licensed master plumber with 15 years of experience. Specializing in residential repairs, new installations, and emergency services. Fast and reliable.', available: true, lat: 40.7580, lng: -73.9855 },
-        { id: 'p2', name: 'Sarah Chen', categories: ['plumbing'], rate: 65, rating: 4.9, reviewCount: 89, bio: 'Expert in bathroom renovations, pipe repairs, and water heater installations. Fully insured with a 100% satisfaction guarantee.', available: true, lat: 40.7484, lng: -73.9967 },
+        { id: 'p1', name: 'Mike Johnson', categories: ['plumbing'], rate: 75, rating: 4.8, reviewCount: 124, bio: 'Licensed master plumber with 15 years of experience. Specializing in residential repairs, new installations, and emergency services. Fast and reliable.', available: true, lat: 40.7580, lng: -73.9855, verification: { idVerified: true, backgroundChecked: true, licensed: true } },
+        { id: 'p2', name: 'Sarah Chen', categories: ['plumbing'], rate: 65, rating: 4.9, reviewCount: 89, bio: 'Expert in bathroom renovations, pipe repairs, and water heater installations. Fully insured with a 100% satisfaction guarantee.', available: true, lat: 40.7484, lng: -73.9967, verification: { idVerified: true, backgroundChecked: true, licensed: true } },
         // Electrical
-        { id: 'p3', name: 'David Williams', categories: ['electrical'], rate: 85, rating: 4.7, reviewCount: 156, bio: 'Certified electrician handling panel upgrades, wiring, lighting, and smart home installations. Safety-first approach to every project.', available: true, lat: 40.7614, lng: -73.9776 },
-        { id: 'p4', name: 'James Rodriguez', categories: ['electrical'], rate: 80, rating: 4.6, reviewCount: 78, bio: 'Residential and commercial electrical services. Specializing in EV charger installations, LED upgrades, and code compliance.', available: true, lat: 40.7527, lng: -73.9772 },
+        { id: 'p3', name: 'David Williams', categories: ['electrical'], rate: 85, rating: 4.7, reviewCount: 156, bio: 'Certified electrician handling panel upgrades, wiring, lighting, and smart home installations. Safety-first approach to every project.', available: true, lat: 40.7614, lng: -73.9776, verification: { idVerified: true, backgroundChecked: true, licensed: true } },
+        { id: 'p4', name: 'James Rodriguez', categories: ['electrical'], rate: 80, rating: 4.6, reviewCount: 78, bio: 'Residential and commercial electrical services. Specializing in EV charger installations, LED upgrades, and code compliance.', available: true, lat: 40.7527, lng: -73.9772, verification: { idVerified: true, backgroundChecked: false, licensed: true } },
         // Landscaping
-        { id: 'p5', name: 'Emily Carter', categories: ['landscaping'], rate: 55, rating: 4.9, reviewCount: 203, bio: 'Award-winning landscape designer. Creating beautiful outdoor spaces with sustainable practices. Lawn care, garden design, and hardscaping.', available: true, lat: 40.7829, lng: -73.9654 },
-        { id: 'p6', name: 'Carlos Martinez', categories: ['landscaping'], rate: 45, rating: 4.5, reviewCount: 67, bio: 'Full-service landscaping including mowing, trimming, mulching, and seasonal cleanups. Reliable weekly and bi-weekly service plans.', available: false, lat: 40.7694, lng: -73.9822 },
+        { id: 'p5', name: 'Emily Carter', categories: ['landscaping'], rate: 55, rating: 4.9, reviewCount: 203, bio: 'Award-winning landscape designer. Creating beautiful outdoor spaces with sustainable practices. Lawn care, garden design, and hardscaping.', available: true, lat: 40.7829, lng: -73.9654, verification: { idVerified: true, backgroundChecked: true, licensed: false } },
+        { id: 'p6', name: 'Carlos Martinez', categories: ['landscaping'], rate: 45, rating: 4.5, reviewCount: 67, bio: 'Full-service landscaping including mowing, trimming, mulching, and seasonal cleanups. Reliable weekly and bi-weekly service plans.', available: false, lat: 40.7694, lng: -73.9822, verification: { idVerified: true, backgroundChecked: false, licensed: false } },
         // Cleaning
-        { id: 'p7', name: 'Lisa Thompson', categories: ['cleaning'], rate: 40, rating: 4.8, reviewCount: 312, bio: 'Professional cleaning services for homes and offices. Deep cleaning, move-in/move-out, and recurring weekly service. Eco-friendly products.', available: true, lat: 40.7411, lng: -73.9897 },
-        { id: 'p8', name: 'Maria Santos', categories: ['cleaning'], rate: 35, rating: 4.7, reviewCount: 198, bio: 'Meticulous house cleaner with an eye for detail. Specializing in kitchen deep-cleans, carpet care, and post-construction cleanup.', available: true, lat: 40.7282, lng: -73.7949 },
+        { id: 'p7', name: 'Lisa Thompson', categories: ['cleaning'], rate: 40, rating: 4.8, reviewCount: 312, bio: 'Professional cleaning services for homes and offices. Deep cleaning, move-in/move-out, and recurring weekly service. Eco-friendly products.', available: true, lat: 40.7411, lng: -73.9897, verification: { idVerified: true, backgroundChecked: true, licensed: false } },
+        { id: 'p8', name: 'Maria Santos', categories: ['cleaning'], rate: 35, rating: 4.7, reviewCount: 198, bio: 'Meticulous house cleaner with an eye for detail. Specializing in kitchen deep-cleans, carpet care, and post-construction cleanup.', available: true, lat: 40.7282, lng: -73.7949, verification: { idVerified: true, backgroundChecked: false, licensed: false } },
         // Handyman
-        { id: 'p9', name: 'Tom Baker', categories: ['handyman'], rate: 60, rating: 4.6, reviewCount: 145, bio: 'Your go-to handyman for furniture assembly, drywall repair, door installation, and general home maintenance. No job too small!', available: true, lat: 40.7557, lng: -73.9648 },
-        { id: 'p10', name: 'Ryan O\'Connor', categories: ['handyman'], rate: 55, rating: 4.8, reviewCount: 91, bio: 'Skilled in carpentry, minor plumbing, TV mounting, shelving, and home repairs. Quick turnaround and transparent pricing.', available: true, lat: 40.7213, lng: -73.9970 },
+        { id: 'p9', name: 'Tom Baker', categories: ['handyman'], rate: 60, rating: 4.6, reviewCount: 145, bio: 'Your go-to handyman for furniture assembly, drywall repair, door installation, and general home maintenance. No job too small!', available: true, lat: 40.7557, lng: -73.9648, verification: { idVerified: true, backgroundChecked: true, licensed: false } },
+        { id: 'p10', name: 'Ryan O\'Connor', categories: ['handyman'], rate: 55, rating: 4.8, reviewCount: 91, bio: 'Skilled in carpentry, minor plumbing, TV mounting, shelving, and home repairs. Quick turnaround and transparent pricing.', available: true, lat: 40.7213, lng: -73.9970, verification: { idVerified: true, backgroundChecked: true, licensed: false } },
         // Painting
-        { id: 'p11', name: 'Angela Foster', categories: ['painting'], rate: 50, rating: 4.9, reviewCount: 178, bio: 'Interior and exterior painting specialist. Expert color consultation, furniture refinishing, and accent wall design. Premium finish guaranteed.', available: true, lat: 40.7736, lng: -73.9566 },
-        { id: 'p12', name: 'Kevin Nguyen', categories: ['painting'], rate: 55, rating: 4.5, reviewCount: 62, bio: 'Commercial and residential painting with 10+ years experience. Cabinet refinishing, wallpaper removal, and texture application.', available: true, lat: 40.7448, lng: -73.9485 },
+        { id: 'p11', name: 'Angela Foster', categories: ['painting'], rate: 50, rating: 4.9, reviewCount: 178, bio: 'Interior and exterior painting specialist. Expert color consultation, furniture refinishing, and accent wall design. Premium finish guaranteed.', available: true, lat: 40.7736, lng: -73.9566, verification: { idVerified: true, backgroundChecked: true, licensed: true } },
+        { id: 'p12', name: 'Kevin Nguyen', categories: ['painting'], rate: 55, rating: 4.5, reviewCount: 62, bio: 'Commercial and residential painting with 10+ years experience. Cabinet refinishing, wallpaper removal, and texture application.', available: true, lat: 40.7448, lng: -73.9485, verification: { idVerified: true, backgroundChecked: false, licensed: false } },
         // Pool Services
-        { id: 'p13', name: 'Jake Morrison', categories: ['pool'], rate: 65, rating: 4.7, reviewCount: 94, bio: 'Certified pool technician specializing in weekly maintenance, equipment repair, and chemical balancing. Crystal clear pools guaranteed.', available: true, lat: 40.7650, lng: -73.9570 },
-        { id: 'p14', name: 'Samantha Reed', categories: ['pool'], rate: 70, rating: 4.8, reviewCount: 55, bio: 'Full-service pool care including opening/closing, liner replacement, and filtration upgrades. Serving residential and commercial pools.', available: true, lat: 40.7380, lng: -73.9820 },
+        { id: 'p13', name: 'Jake Morrison', categories: ['pool'], rate: 65, rating: 4.7, reviewCount: 94, bio: 'Certified pool technician specializing in weekly maintenance, equipment repair, and chemical balancing. Crystal clear pools guaranteed.', available: true, lat: 40.7650, lng: -73.9570, verification: { idVerified: true, backgroundChecked: true, licensed: true } },
+        { id: 'p14', name: 'Samantha Reed', categories: ['pool'], rate: 70, rating: 4.8, reviewCount: 55, bio: 'Full-service pool care including opening/closing, liner replacement, and filtration upgrades. Serving residential and commercial pools.', available: true, lat: 40.7380, lng: -73.9820, verification: { idVerified: true, backgroundChecked: true, licensed: true } },
         // Locksmith
-        { id: 'p15', name: 'Alex Turner', categories: ['locksmith'], rate: 90, rating: 4.9, reviewCount: 210, bio: '24/7 emergency locksmith. Car lockouts, home re-keying, smart lock installation, and commercial security systems. 15-minute response time.', available: true, lat: 40.7510, lng: -73.9690 },
-        { id: 'p16', name: 'Diana Kovacs', categories: ['locksmith'], rate: 80, rating: 4.6, reviewCount: 73, bio: 'Licensed locksmith with expertise in high-security locks, key duplication, and access control systems. Free security assessments.', available: true, lat: 40.7440, lng: -73.9910 },
+        { id: 'p15', name: 'Alex Turner', categories: ['locksmith'], rate: 90, rating: 4.9, reviewCount: 210, bio: '24/7 emergency locksmith. Car lockouts, home re-keying, smart lock installation, and commercial security systems. 15-minute response time.', available: true, lat: 40.7510, lng: -73.9690, verification: { idVerified: true, backgroundChecked: true, licensed: true } },
+        { id: 'p16', name: 'Diana Kovacs', categories: ['locksmith'], rate: 80, rating: 4.6, reviewCount: 73, bio: 'Licensed locksmith with expertise in high-security locks, key duplication, and access control systems. Free security assessments.', available: true, lat: 40.7440, lng: -73.9910, verification: { idVerified: true, backgroundChecked: true, licensed: true } },
     ];
 
     // ===== SECURITY UTILITIES =====
@@ -226,6 +226,9 @@
         if (!DB.get('reviews')) {
             DB.set('reviews', []);
         }
+        if (!DB.get('messages')) {
+            DB.set('messages', []);
+        }
         if (!DB.get('myProvider')) {
             DB.set('myProvider', null);
         }
@@ -239,6 +242,8 @@
     function setReviews(r) { DB.set('reviews', r); }
     function getMyProvider() { return DB.get('myProvider'); }
     function setMyProvider(p) { DB.set('myProvider', p); }
+    function getMessages() { return DB.get('messages') || []; }
+    function setMessages(m) { DB.set('messages', m); }
 
     // ===== STATE =====
     let currentMode = 'customer';
@@ -252,6 +257,34 @@
     let mapFilter = 'all';
     let userLocationMarker = null;
     let mapExpanded = false;
+    let messagingRequestId = null;
+    let unsafeReportRequestId = null;
+
+    // ===== MESSAGE SCANNER =====
+    // Scans messages for off-platform payment or contact attempts
+    const MessageScanner = {
+        suspiciousPatterns: [
+            /pay\s*(me)?\s*cash/i,
+            /cash\s*payment/i,
+            /call\s*me\s*direct(ly)?/i,
+            /let'?s?\s*(do|make)\s*it\s*cheap(er)?/i,
+            /off\s*(the)?\s*(app|platform)/i,
+            /outside\s*(the)?\s*(app|platform)/i,
+            /eft\s*transfer/i,
+            /bank\s*transfer/i,
+            /my\s*(cell|number|phone)\s*(is|:)/i,
+            /whatsapp/i,
+            /\b0[67]\d{8}\b/,  // SA mobile number pattern
+            /\b\+27\d{9}\b/,   // SA international format
+            /\b\d{3}[\s-]?\d{3}[\s-]?\d{4}\b/ // general phone pattern
+        ],
+        scan(text) {
+            for (const pattern of this.suspiciousPatterns) {
+                if (pattern.test(text)) return true;
+            }
+            return false;
+        }
+    };
 
     // ===== UTILS =====
     function $(id) { return document.getElementById(id); }
@@ -484,6 +517,12 @@
 
             const latestReviews = providerReviews.slice(-2);
             let reviewsHtml = '';
+
+            // Rating threshold warning
+            let ratingWarningHtml = '';
+            if (avgRating > 0 && avgRating < 2.5 && totalReviews >= 3) {
+                ratingWarningHtml = `<div class="rating-warning" style="margin:0 1.5rem 0.5rem">⚠️ Under Review — Low Rating</div>`;
+            }
             if (latestReviews.length > 0) {
                 reviewsHtml = `
                     <div class="provider-reviews-section">
@@ -529,6 +568,10 @@
                             ${p.available ? 'Available' : 'Unavailable'}
                         </div>
                     </div>
+                    <div class="verification-badges" style="padding:0 1.5rem 0.5rem">
+                        ${renderVerificationBadges(p.verification)}
+                    </div>
+                    ${ratingWarningHtml}
                     ${reviewsHtml}
                     <div class="provider-card-actions">
                         <button class="btn btn-primary btn-request-service" data-provider-id="${p.id}" ${!p.available ? 'disabled style="opacity:0.5;cursor:not-allowed"' : ''}>
@@ -647,6 +690,7 @@
         const cat = CATEGORIES.find(c => p.categories.includes(c.id));
 
         // SECURITY: Sanitize all user inputs before storage
+        const arrivalCode = String(Math.floor(1000 + Math.random() * 9000));
         const request = {
             id: generateId(),
             providerId: p.id,
@@ -662,7 +706,12 @@
             phone: Security.sanitizeInput($('request-phone').value, 20),
             status: 'Pending',
             createdAt: new Date().toISOString(),
-            rate: p.rate
+            rate: p.rate,
+            // Safety features
+            paymentStatus: 'pending',
+            paymentMethod: null,
+            arrivalCode: arrivalCode,
+            customerVerified: { phone: true, payment: false, history: getRequests().filter(r => r.status === 'Completed').length > 0 }
         };
 
         showConfirm(
@@ -704,13 +753,73 @@
 
         list.innerHTML = filtered.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).map(req => {
             const hasReview = reviews.some(r => r.requestId === req.id);
+            const isPaid = req.paymentStatus === 'released';
             let actionsHtml = '';
-            if (req.status === 'Completed' && !hasReview) {
+
+            // Escrow status display
+            let escrowHtml = '';
+            if (req.paymentStatus) {
+                const statusMap = {
+                    pending: { label: '💳 Payment Pending', cls: 'pending' },
+                    held: { label: '🔒 Funds in Escrow', cls: 'held' },
+                    released: { label: '✅ Payment Released', cls: 'released' }
+                };
+                const ps = statusMap[req.paymentStatus] || statusMap.pending;
+                escrowHtml = `<div class="escrow-status ${ps.cls}">${ps.label}</div>`;
+                if (req.paymentMethod) {
+                    escrowHtml += `<span class="payment-method-pill" style="margin-top:0.35rem">${req.paymentMethod === 'card' ? '💳' : '👛'} ${req.paymentMethod === 'card' ? 'Card' : 'Wallet'}</span>`;
+                }
+            }
+
+            // Show pay button if accepted but not yet paid
+            if (req.status === 'Accepted' && req.paymentStatus === 'pending') {
+                actionsHtml = `
+                    <div class="request-actions">
+                        <button class="btn btn-primary btn-sm btn-pay-escrow" data-request-id="${req.id}">
+                            💳 Pay into Escrow
+                        </button>
+                        <button class="btn btn-secondary btn-sm btn-open-messages" data-request-id="${req.id}">
+                            💬 Messages
+                        </button>
+                    </div>
+                `;
+            } else if ((req.status === 'Accepted' || req.status === 'In Progress') && req.paymentStatus === 'held') {
+                actionsHtml = `
+                    <div class="request-actions">
+                        <div class="anti-leakage-banner">
+                            <span class="anti-leakage-icon">🛡️</span>
+                            <span><strong>Protected by TradeConnect Escrow.</strong> Funds will be released upon job completion. Off-platform payments void insurance coverage.</span>
+                        </div>
+                        <button class="btn btn-secondary btn-sm btn-open-messages" data-request-id="${req.id}">
+                            💬 Messages
+                        </button>
+                    </div>
+                `;
+                // Show arrival code for customer during active jobs
+                if (req.status === 'Accepted' && req.arrivalCode) {
+                    actionsHtml += `
+                        <div class="request-actions" style="border-top:1px solid var(--bg);padding-top:0.75rem;margin-top:0.5rem">
+                            <button class="btn btn-secondary btn-sm btn-show-arrival-code" data-request-id="${req.id}">
+                                🔑 View Arrival Code
+                            </button>
+                        </div>
+                    `;
+                }
+            } else if (req.status === 'Completed' && isPaid && !hasReview) {
                 actionsHtml = `
                     <div class="request-actions">
                         <button class="btn btn-primary btn-sm btn-leave-review" data-request-id="${req.id}">
                             ★ Leave a Review
                         </button>
+                        <button class="btn btn-secondary btn-sm btn-open-messages" data-request-id="${req.id}">
+                            💬 Messages
+                        </button>
+                    </div>
+                `;
+            } else if (req.status === 'Completed' && !isPaid) {
+                actionsHtml = `
+                    <div class="request-actions">
+                        <div style="font-size:0.78rem;color:var(--text-muted)">⏳ Review will be available after payment is released.</div>
                     </div>
                 `;
             } else if (hasReview) {
@@ -721,6 +830,14 @@
                             Your review: <span style="color:#fbbf24">${renderStarsExact(review.rating)}</span>
                             ${review.text ? ` — "${esc(review.text)}"` : ''}
                         </div>
+                    </div>
+                `;
+            } else if (req.status === 'Pending') {
+                actionsHtml = `
+                    <div class="request-actions">
+                        <button class="btn btn-secondary btn-sm btn-open-messages" data-request-id="${req.id}">
+                            💬 Messages
+                        </button>
                     </div>
                 `;
             }
@@ -744,10 +861,22 @@
                         <span class="request-meta-item">⏱ ${req.hours} hr${req.hours > 1 ? 's' : ''}</span>
                         <span class="request-meta-item">💰 ${formatCurrency(req.estimatedCost)}</span>
                     </div>
+                    ${escrowHtml}
                     ${actionsHtml}
                 </div>
             `;
         }).join('');
+
+        // Safety feature button handlers
+        list.querySelectorAll('.btn-pay-escrow').forEach(btn => {
+            btn.addEventListener('click', () => openEscrowPayment(btn.dataset.requestId));
+        });
+        list.querySelectorAll('.btn-open-messages').forEach(btn => {
+            btn.addEventListener('click', () => openMessaging(btn.dataset.requestId));
+        });
+        list.querySelectorAll('.btn-show-arrival-code').forEach(btn => {
+            btn.addEventListener('click', () => showArrivalCode(btn.dataset.requestId, 'customer'));
+        });
 
         // Review button handlers
         list.querySelectorAll('.btn-leave-review').forEach(btn => {
@@ -997,6 +1126,7 @@
                     </div>
                     <span class="status-badge pending">Pending</span>
                 </div>
+                ${renderCustomerBadges(req.customerVerified)}
                 <p class="request-description">${esc(req.description)}</p>
                 <div class="request-meta">
                     <span class="request-meta-item">📅 ${formatDate(req.date)}</span>
@@ -1009,6 +1139,7 @@
                     <button class="btn btn-success btn-sm btn-accept" data-req-id="${req.id}">✓ Accept</button>
                     <button class="btn btn-danger btn-sm btn-decline" data-req-id="${req.id}">✕ Decline</button>
                     <button class="btn btn-secondary btn-sm btn-view-detail" data-req-id="${req.id}">View Details</button>
+                    <button class="btn btn-secondary btn-sm btn-open-messages" data-request-id="${req.id}">💬</button>
                 </div>
             </div>
         `).join('');
@@ -1035,6 +1166,9 @@
         list.querySelectorAll('.btn-view-detail').forEach(btn => {
             btn.addEventListener('click', () => openRequestDetail(btn.dataset.reqId));
         });
+        list.querySelectorAll('.btn-open-messages').forEach(btn => {
+            btn.addEventListener('click', () => openMessaging(btn.dataset.requestId));
+        });
     }
 
     function renderActiveJobs(active) {
@@ -1043,44 +1177,81 @@
             list.innerHTML = `<div class="empty-state"><div class="empty-icon">🔨</div><h3>No Active Jobs</h3><p>Accepted jobs will appear here. Start working and update the status as you go.</p></div>`;
             return;
         }
-        list.innerHTML = active.map(req => `
-            <div class="request-card">
-                <div class="request-card-header">
-                    <div>
-                        <div class="request-provider-name">${esc(req.category)}</div>
-                        <div class="request-provider-category">${formatDate(req.date)} at ${esc(req.time)}</div>
-                    </div>
-                    <span class="status-badge ${statusClass(req.status)}">${esc(req.status)}</span>
-                </div>
-                <p class="request-description">${esc(req.description)}</p>
-                <div class="request-meta">
-                    <span class="request-meta-item">📍 ${esc(req.address)}</span>
-                    <span class="request-meta-item">📞 ${esc(req.phone)}</span>
-                    <span class="request-meta-item">💰 ${formatCurrency(req.estimatedCost)}</span>
-                </div>
-                <div class="request-actions">
-                    ${req.status === 'Accepted' ? `<button class="btn btn-primary btn-sm btn-start" data-req-id="${req.id}">▶ Start Job</button>` : ''}
-                    ${req.status === 'In Progress' ? `<button class="btn btn-success btn-sm btn-complete" data-req-id="${req.id}">✓ Mark Completed</button>` : ''}
-                </div>
-            </div>
-        `).join('');
+        list.innerHTML = active.map(req => {
+            // Escrow status for provider view
+            let escrowHtml = '';
+            if (req.paymentStatus === 'held') {
+                escrowHtml = `<div class="escrow-status held">🔒 Funds Secured in Escrow</div>`;
+            } else if (req.paymentStatus === 'pending') {
+                escrowHtml = `<div class="escrow-status pending">💳 Awaiting Customer Payment</div>`;
+            }
 
-        list.querySelectorAll('.btn-start').forEach(btn => {
-            btn.addEventListener('click', () => {
-                showConfirm('Start Job', 'Mark this job as In Progress?', () => {
-                    updateRequestStatus(btn.dataset.reqId, 'In Progress');
-                    showToast('Job started! Good luck!');
-                });
-            });
+            let actionsHtml = '';
+            if (req.status === 'Accepted') {
+                actionsHtml = `
+                    <button class="btn btn-primary btn-sm btn-enter-arrival" data-req-id="${req.id}">🔑 Enter Arrival Code</button>
+                    <button class="btn btn-secondary btn-sm btn-open-messages" data-request-id="${req.id}">💬 Messages</button>
+                    <button class="btn btn-danger btn-sm btn-unsafe" data-req-id="${req.id}" style="margin-left:auto">⚠️ Unsafe</button>
+                `;
+            } else if (req.status === 'In Progress') {
+                actionsHtml = `
+                    <button class="btn btn-success btn-sm btn-complete" data-req-id="${req.id}">✓ Mark Completed</button>
+                    <button class="btn btn-secondary btn-sm btn-open-messages" data-request-id="${req.id}">💬 Messages</button>
+                    <button class="btn btn-danger btn-sm btn-unsafe" data-req-id="${req.id}" style="margin-left:auto">⚠️ Unsafe</button>
+                `;
+            }
+
+            return `
+                <div class="request-card">
+                    <div class="request-card-header">
+                        <div>
+                            <div class="request-provider-name">${esc(req.category)}</div>
+                            <div class="request-provider-category">${formatDate(req.date)} at ${esc(req.time)}</div>
+                        </div>
+                        <span class="status-badge ${statusClass(req.status)}">${esc(req.status)}</span>
+                    </div>
+                    ${renderCustomerBadges(req.customerVerified)}
+                    <p class="request-description">${esc(req.description)}</p>
+                    <div class="request-meta">
+                        <span class="request-meta-item">📍 ${esc(req.address)}</span>
+                        <span class="request-meta-item">📞 ${esc(req.phone)}</span>
+                        <span class="request-meta-item">💰 ${formatCurrency(req.estimatedCost)}</span>
+                    </div>
+                    ${escrowHtml}
+                    <div class="request-actions">
+                        ${actionsHtml}
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        list.querySelectorAll('.btn-enter-arrival').forEach(btn => {
+            btn.addEventListener('click', () => showArrivalCode(btn.dataset.reqId, 'provider'));
         });
 
         list.querySelectorAll('.btn-complete').forEach(btn => {
             btn.addEventListener('click', () => {
-                showConfirm('Complete Job', 'Mark this job as completed? This will add to your earnings.', () => {
+                showConfirm('Complete Job', 'Mark this job as completed? Payment will be released from escrow.', () => {
+                    // Release escrow when completing
+                    const requests = getRequests();
+                    const idx = requests.findIndex(r => r.id === btn.dataset.reqId);
+                    if (idx !== -1 && requests[idx].paymentStatus === 'held') {
+                        requests[idx].paymentStatus = 'released';
+                        setRequests(requests);
+                    }
                     updateRequestStatus(btn.dataset.reqId, 'Completed');
-                    showToast('Job completed! Payment has been added to your earnings. 🎉', 'success');
+                    showToast('Job completed! Payment has been released. 🎉', 'success');
+                    updateEmergencyButton();
                 });
             });
+        });
+
+        list.querySelectorAll('.btn-unsafe').forEach(btn => {
+            btn.addEventListener('click', () => openUnsafeReport(btn.dataset.reqId));
+        });
+
+        list.querySelectorAll('.btn-open-messages').forEach(btn => {
+            btn.addEventListener('click', () => openMessaging(btn.dataset.requestId));
         });
     }
 
@@ -1385,6 +1556,398 @@
         $('panel-' + tabId).classList.add('active');
     }
 
+    // ============================================
+    // ===== SAFETY FEATURES                 =====
+    // ============================================
+
+    // ===== VERIFICATION BADGES =====
+    function renderVerificationBadges(verification) {
+        if (!verification) return '';
+        let html = '';
+        if (verification.idVerified) {
+            html += `<span class="v-badge verified"><span class="v-badge-icon">✔</span> ID Verified</span>`;
+        } else {
+            html += `<span class="v-badge unverified"><span class="v-badge-icon">○</span> ID Unverified</span>`;
+        }
+        if (verification.backgroundChecked) {
+            html += `<span class="v-badge verified"><span class="v-badge-icon">✔</span> Background Check</span>`;
+        }
+        if (verification.licensed) {
+            html += `<span class="v-badge verified"><span class="v-badge-icon">✔</span> Licensed</span>`;
+        }
+        return html;
+    }
+
+    function renderCustomerBadges(cv) {
+        if (!cv) return '';
+        let html = '<div class="customer-verification">';
+        html += cv.phone
+            ? `<span class="v-badge verified"><span class="v-badge-icon">✔</span> Phone Verified</span>`
+            : `<span class="v-badge unverified"><span class="v-badge-icon">○</span> Phone Unverified</span>`;
+        html += cv.payment
+            ? `<span class="v-badge verified"><span class="v-badge-icon">✔</span> Payment on File</span>`
+            : `<span class="v-badge warning"><span class="v-badge-icon">!</span> No Payment Method</span>`;
+        if (cv.history) {
+            html += `<span class="v-badge verified"><span class="v-badge-icon">✔</span> Repeat Customer</span>`;
+        }
+        html += '</div>';
+        return html;
+    }
+
+    // ===== ESCROW PAYMENT =====
+    function openEscrowPayment(requestId) {
+        const requests = getRequests();
+        const req = requests.find(r => r.id === requestId);
+        if (!req) return;
+
+        const body = $('escrow-payment-body');
+        const footer = $('escrow-payment-footer');
+
+        body.innerHTML = `
+            <div class="escrow-card">
+                <h4>Payment for ${esc(req.providerName)}</h4>
+                <p style="font-size:0.8rem;color:var(--text-secondary)">${esc(req.category)} — ${esc(req.description).substring(0, 80)}${req.description.length > 80 ? '…' : ''}</p>
+                <div class="escrow-amount">${formatCurrency(req.estimatedCost)}</div>
+                <div class="escrow-steps">
+                    <div class="escrow-step ${req.paymentStatus === 'pending' ? 'active' : 'done'}">Quote</div>
+                    <div class="escrow-step ${req.paymentStatus === 'pending' ? 'active' : (req.paymentStatus === 'held' ? 'done' : '')}">Pay</div>
+                    <div class="escrow-step ${req.paymentStatus === 'held' ? 'active' : (req.paymentStatus === 'released' ? 'done' : '')}">Held</div>
+                    <div class="escrow-step ${req.paymentStatus === 'released' ? 'done' : ''}">Released</div>
+                </div>
+            </div>
+            <p style="font-size:0.82rem;font-weight:600;margin-bottom:0.5rem">Select Payment Method</p>
+            <div class="payment-options">
+                <button class="payment-option selected" data-method="card" id="pay-opt-card">
+                    <div class="payment-option-icon">💳</div>
+                    <div class="payment-option-label">Credit / Debit Card</div>
+                </button>
+                <button class="payment-option" data-method="wallet" id="pay-opt-wallet">
+                    <div class="payment-option-icon">👛</div>
+                    <div class="payment-option-label">TradeConnect Wallet</div>
+                </button>
+            </div>
+            <div class="anti-leakage-banner" style="margin-top:0.75rem">
+                <span class="anti-leakage-icon">🛡️</span>
+                <span><strong>Secure Escrow:</strong> Funds are held safely and only released when the job is completed to your satisfaction. Off-platform payments void all insurance coverage.</span>
+            </div>
+        `;
+
+        footer.innerHTML = `
+            <button class="btn btn-secondary" id="btn-escrow-cancel">Cancel</button>
+            <button class="btn btn-primary" id="btn-escrow-confirm">Pay ${formatCurrency(req.estimatedCost)}</button>
+        `;
+
+        // Payment option selection
+        body.querySelectorAll('.payment-option').forEach(opt => {
+            opt.addEventListener('click', () => {
+                body.querySelectorAll('.payment-option').forEach(o => o.classList.remove('selected'));
+                opt.classList.add('selected');
+            });
+        });
+
+        $('btn-escrow-cancel').addEventListener('click', () => $('modal-escrow-payment').classList.remove('open'));
+        $('btn-escrow-confirm').addEventListener('click', () => processEscrowPayment(requestId));
+
+        $('modal-escrow-payment').classList.add('open');
+    }
+
+    function processEscrowPayment(requestId) {
+        const requests = getRequests();
+        const idx = requests.findIndex(r => r.id === requestId);
+        if (idx === -1) return;
+
+        const selectedMethod = document.querySelector('.payment-option.selected');
+        const method = selectedMethod ? selectedMethod.dataset.method : 'card';
+
+        requests[idx].paymentStatus = 'held';
+        requests[idx].paymentMethod = method;
+        requests[idx].customerVerified = requests[idx].customerVerified || {};
+        requests[idx].customerVerified.payment = true;
+        setRequests(requests);
+
+        $('modal-escrow-payment').classList.remove('open');
+        showToast('Payment secured in escrow! Funds will be released upon job completion.', 'success');
+        renderMyRequests();
+        updateEmergencyButton();
+    }
+
+    function releaseEscrowPayment(requestId) {
+        const requests = getRequests();
+        const idx = requests.findIndex(r => r.id === requestId);
+        if (idx === -1) return;
+
+        requests[idx].paymentStatus = 'released';
+        setRequests(requests);
+
+        showToast('Payment released to provider. You can now leave a review!', 'success');
+        renderMyRequests();
+    }
+
+    // ===== IN-APP MESSAGING =====
+    function openMessaging(requestId) {
+        messagingRequestId = requestId;
+        const requests = getRequests();
+        const req = requests.find(r => r.id === requestId);
+        if (!req) return;
+
+        const allMessages = getMessages();
+        const reqMessages = allMessages.filter(m => m.requestId === requestId);
+
+        renderMessageList(reqMessages);
+        $('messaging-warning').style.display = 'none';
+        $('message-input').value = '';
+        $('modal-messaging').classList.add('open');
+
+        // Scroll to bottom
+        setTimeout(() => {
+            const container = $('messages-container');
+            container.scrollTop = container.scrollHeight;
+        }, 100);
+    }
+
+    function renderMessageList(messages) {
+        const container = $('messages-container');
+        if (messages.length === 0) {
+            container.innerHTML = `
+                <div style="text-align:center;padding:2rem;color:var(--text-muted)">
+                    <div style="font-size:2rem;margin-bottom:0.5rem">💬</div>
+                    <p style="font-size:0.85rem">No messages yet. Start a conversation!</p>
+                </div>
+            `;
+            return;
+        }
+
+        container.innerHTML = messages.map(m => {
+            const flagHtml = m.flagged
+                ? `<div class="message-flag">⚠️ Suspicious content detected</div>`
+                : '';
+            return `
+                <div class="message-bubble ${m.sender === 'customer' ? 'sent' : 'received'} ${m.flagged ? 'flagged' : ''}">
+                    <div>${esc(m.text)}</div>
+                    ${flagHtml}
+                    <div class="message-time">${new Date(m.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    function sendMessage() {
+        if (!messagingRequestId) return;
+        const input = $('message-input');
+        const text = Security.sanitizeInput(input.value.trim(), 500);
+        if (!text) return;
+
+        const isSuspicious = MessageScanner.scan(text);
+        const message = {
+            id: generateId(),
+            requestId: messagingRequestId,
+            sender: currentMode === 'customer' ? 'customer' : 'provider',
+            text: text,
+            flagged: isSuspicious,
+            timestamp: new Date().toISOString()
+        };
+
+        const allMessages = getMessages();
+        allMessages.push(message);
+        setMessages(allMessages);
+
+        if (isSuspicious) {
+            $('messaging-warning').style.display = 'block';
+            showToast('⚠️ Message flagged: Off-platform transactions void your insurance and dispute protection.', 'warning');
+        }
+
+        // Re-render
+        const reqMessages = allMessages.filter(m => m.requestId === messagingRequestId);
+        renderMessageList(reqMessages);
+        input.value = '';
+
+        // Scroll to bottom
+        const container = $('messages-container');
+        container.scrollTop = container.scrollHeight;
+
+        // Simulate auto-reply after 2 seconds
+        setTimeout(() => {
+            if (!messagingRequestId) return;
+            const replies = [
+                "Thanks for your message! I'll get back to you shortly.",
+                "Got it, I'll prepare everything we discussed.",
+                "Sounds good! Looking forward to helping you with this.",
+                "I'll be there at the scheduled time. See you then!",
+                "Thank you for choosing TradeConnect. Happy to help!"
+            ];
+            const autoReply = {
+                id: generateId(),
+                requestId: messagingRequestId,
+                sender: currentMode === 'customer' ? 'provider' : 'customer',
+                text: replies[Math.floor(Math.random() * replies.length)],
+                flagged: false,
+                timestamp: new Date().toISOString()
+            };
+            const updatedMessages = getMessages();
+            updatedMessages.push(autoReply);
+            setMessages(updatedMessages);
+
+            const filtered = updatedMessages.filter(m => m.requestId === messagingRequestId);
+            renderMessageList(filtered);
+            const c = $('messages-container');
+            c.scrollTop = c.scrollHeight;
+        }, 2000);
+    }
+
+    // ===== ARRIVAL CODE =====
+    function showArrivalCode(requestId, role) {
+        const requests = getRequests();
+        const req = requests.find(r => r.id === requestId);
+        if (!req) return;
+
+        const body = $('arrival-code-body');
+        const footer = $('arrival-code-footer');
+
+        if (role === 'customer') {
+            // Customer sees the code to give to the tradesman
+            const digits = req.arrivalCode.split('');
+            body.innerHTML = `
+                <div class="arrival-code-display">
+                    <p class="arrival-code-label">Share this code with your tradesman upon arrival:</p>
+                    <div class="arrival-code-digits">
+                        ${digits.map(d => `<div class="arrival-code-digit">${d}</div>`).join('')}
+                    </div>
+                    <p style="font-size:0.78rem;color:var(--text-muted);margin-top:1rem">
+                        This code verifies the tradesman's identity and officially starts the job timer.
+                    </p>
+                </div>
+            `;
+            footer.innerHTML = `<button class="btn btn-primary" id="btn-arrival-done">Done</button>`;
+            $('modal-arrival-code').classList.add('open');
+            setTimeout(() => {
+                $('btn-arrival-done').addEventListener('click', () => $('modal-arrival-code').classList.remove('open'));
+            }, 50);
+        } else {
+            // Provider enters the code
+            body.innerHTML = `
+                <div class="arrival-code-entry">
+                    <p class="arrival-code-label">Enter the 4-digit code from the customer:</p>
+                    <div class="arrival-code-inputs">
+                        <input type="text" class="arrival-code-input" maxlength="1" data-index="0" inputmode="numeric" autocomplete="off">
+                        <input type="text" class="arrival-code-input" maxlength="1" data-index="1" inputmode="numeric" autocomplete="off">
+                        <input type="text" class="arrival-code-input" maxlength="1" data-index="2" inputmode="numeric" autocomplete="off">
+                        <input type="text" class="arrival-code-input" maxlength="1" data-index="3" inputmode="numeric" autocomplete="off">
+                    </div>
+                    <p id="arrival-code-error" style="font-size:0.78rem;color:var(--danger);display:none">Incorrect code. Please try again.</p>
+                </div>
+            `;
+            footer.innerHTML = `
+                <button class="btn btn-secondary" id="btn-arrival-cancel">Cancel</button>
+                <button class="btn btn-primary" id="btn-arrival-verify">Verify & Start Job</button>
+            `;
+            $('modal-arrival-code').classList.add('open');
+
+            // Auto-focus and auto-advance digit inputs
+            setTimeout(() => {
+                const inputs = document.querySelectorAll('.arrival-code-input');
+                if (inputs[0]) inputs[0].focus();
+                inputs.forEach((inp, i) => {
+                    inp.addEventListener('input', () => {
+                        inp.value = inp.value.replace(/[^0-9]/g, '');
+                        if (inp.value && i < 3) inputs[i + 1].focus();
+                    });
+                    inp.addEventListener('keydown', (e) => {
+                        if (e.key === 'Backspace' && !inp.value && i > 0) inputs[i - 1].focus();
+                    });
+                });
+                $('btn-arrival-cancel').addEventListener('click', () => $('modal-arrival-code').classList.remove('open'));
+                $('btn-arrival-verify').addEventListener('click', () => verifyArrivalCode(requestId));
+            }, 50);
+        }
+    }
+
+    function verifyArrivalCode(requestId) {
+        const requests = getRequests();
+        const req = requests.find(r => r.id === requestId);
+        if (!req) return;
+
+        const inputs = document.querySelectorAll('.arrival-code-input');
+        const entered = Array.from(inputs).map(i => i.value).join('');
+
+        if (entered === req.arrivalCode) {
+            // Update request status to In Progress
+            const idx = requests.findIndex(r => r.id === requestId);
+            requests[idx].status = 'In Progress';
+            setRequests(requests);
+
+            $('modal-arrival-code').classList.remove('open');
+            showToast('✅ Arrival verified! Job is now in progress.', 'success');
+            renderDashboard();
+        } else {
+            $('arrival-code-error').style.display = 'block';
+            document.querySelectorAll('.arrival-code-input').forEach(i => i.classList.add('error'));
+            setTimeout(() => {
+                document.querySelectorAll('.arrival-code-input').forEach(i => i.classList.remove('error'));
+            }, 600);
+        }
+    }
+
+    // ===== EMERGENCY / PANIC =====
+    function openEmergencyModal() {
+        $('modal-emergency').classList.add('open');
+    }
+
+    function handleEmergencySupport() {
+        $('modal-emergency').classList.remove('open');
+        showToast('🛡️ Platform support has been alerted. A team member will contact you shortly.', 'success');
+    }
+
+    function handleEmergencyLocation() {
+        $('modal-emergency').classList.remove('open');
+        showToast('📍 Your live location is being shared with platform support and emergency contacts.', 'success');
+    }
+
+    function updateEmergencyButton() {
+        const requests = getRequests();
+        const hasActiveJob = requests.some(r =>
+            r.status === 'Accepted' || r.status === 'In Progress'
+        );
+        const container = $('emergency-btn-container');
+        if (container) {
+            container.style.display = hasActiveJob ? 'block' : 'none';
+        }
+    }
+
+    // ===== UNSAFE SITUATION (Tradesman Safety) =====
+    function openUnsafeReport(requestId) {
+        unsafeReportRequestId = requestId;
+        $('modal-unsafe').classList.add('open');
+    }
+
+    function handleUnsafeCancel(reason) {
+        if (!unsafeReportRequestId) return;
+        const requests = getRequests();
+        const idx = requests.findIndex(r => r.id === unsafeReportRequestId);
+        if (idx === -1) return;
+
+        const reasonLabels = {
+            location: 'Location is unsafe',
+            misleading: 'Job description was misleading',
+            harassment: 'Harassment or inappropriate behavior'
+        };
+
+        requests[idx].status = 'Cancelled';
+        requests[idx].cancelledReason = reasonLabels[reason] || reason;
+        requests[idx].cancelledBy = 'provider';
+        requests[idx].noPenalty = true;
+
+        // Release escrow back to customer if held
+        if (requests[idx].paymentStatus === 'held') {
+            requests[idx].paymentStatus = 'pending';
+        }
+
+        setRequests(requests);
+        $('modal-unsafe').classList.remove('open');
+        showToast('Job cancelled without penalty. Your safety report has been filed.', 'warning');
+        renderDashboard();
+        updateEmergencyButton();
+    }
+
     // ===== INIT & EVENT BINDINGS =====
     function init() {
         initData();
@@ -1478,6 +2041,32 @@
         // Detail modal close
         $('btn-detail-close').addEventListener('click', () => $('modal-request-detail').classList.remove('open'));
 
+        // Safety feature modal close buttons
+        $('btn-escrow-close').addEventListener('click', () => $('modal-escrow-payment').classList.remove('open'));
+        $('btn-messaging-close').addEventListener('click', () => {
+            $('modal-messaging').classList.remove('open');
+            messagingRequestId = null;
+        });
+        $('btn-emergency-close').addEventListener('click', () => $('modal-emergency').classList.remove('open'));
+        $('btn-unsafe-close').addEventListener('click', () => $('modal-unsafe').classList.remove('open'));
+        $('btn-arrival-close').addEventListener('click', () => $('modal-arrival-code').classList.remove('open'));
+
+        // Emergency button
+        $('btn-emergency').addEventListener('click', openEmergencyModal);
+        $('btn-emergency-support').addEventListener('click', handleEmergencySupport);
+        $('btn-emergency-location').addEventListener('click', handleEmergencyLocation);
+
+        // Unsafe situation options
+        $$('#unsafe-options .unsafe-option').forEach(opt => {
+            opt.addEventListener('click', () => handleUnsafeCancel(opt.dataset.reason));
+        });
+
+        // Messaging send button + enter key
+        $('btn-send-message').addEventListener('click', sendMessage);
+        $('message-input').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') sendMessage();
+        });
+
         // Filter tabs (My Requests)
         $$('.requests-tab').forEach(tab => {
             tab.addEventListener('click', () => renderMyRequests(tab.dataset.filter));
@@ -1501,6 +2090,7 @@
 
         // Render initial view
         switchMode('customer');
+        updateEmergencyButton();
 
         // Initialize Leaflet map (after DOM is visible)
         setTimeout(initMap, 100);

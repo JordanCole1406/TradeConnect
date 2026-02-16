@@ -476,6 +476,130 @@
         </div>
     </div>
 
+    <!-- Escrow Payment Modal -->
+    <div class="modal-overlay" id="modal-escrow-payment">
+        <div class="modal">
+            <div class="modal-header">
+                <h3>💳 Secure Payment</h3>
+                <button class="modal-close" id="btn-escrow-close">&times;</button>
+            </div>
+            <div class="modal-body" id="escrow-payment-body">
+                <!-- populated by JS -->
+            </div>
+            <div class="modal-footer" id="escrow-payment-footer">
+                <!-- populated by JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- In-App Messaging Modal -->
+    <div class="modal-overlay" id="modal-messaging">
+        <div class="modal modal-lg">
+            <div class="modal-header">
+                <h3>💬 In-App Messages</h3>
+                <button class="modal-close" id="btn-messaging-close">&times;</button>
+            </div>
+            <div class="modal-body" id="messaging-body">
+                <div class="messaging-warning-banner" id="messaging-warning" style="display:none">
+                    ⚠️ Reminder: Off-platform payments void your insurance and dispute protection.
+                </div>
+                <div class="messages-container" id="messages-container">
+                    <!-- populated by JS -->
+                </div>
+                <div class="message-input-area">
+                    <input type="text" id="message-input" placeholder="Type a message..." maxlength="500"
+                        autocomplete="off">
+                    <button class="btn btn-primary btn-sm" id="btn-send-message">Send</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Emergency / Panic Button (fixed, visible during active jobs) -->
+    <div class="emergency-btn-container" id="emergency-btn-container" style="display:none">
+        <button class="emergency-btn" id="btn-emergency" title="Report Emergency">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+                <line x1="12" y1="9" x2="12" y2="13" />
+                <line x1="12" y1="17" x2="12.01" y2="17" />
+            </svg>
+            SOS
+        </button>
+    </div>
+
+    <!-- Emergency Options Modal -->
+    <div class="modal-overlay" id="modal-emergency">
+        <div class="modal">
+            <div class="modal-header emergency-modal-header">
+                <h3>🚨 Emergency Report</h3>
+                <button class="modal-close" id="btn-emergency-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p style="margin-bottom:1rem;color:var(--text-secondary)">Select an action below. Your safety is our
+                    priority.</p>
+                <div class="emergency-options">
+                    <a href="tel:10111" class="emergency-option emergency-call" id="btn-emergency-call">
+                        <span class="emergency-option-icon">📞</span>
+                        <span class="emergency-option-text">Call Emergency Services (10111)</span>
+                    </a>
+                    <button class="emergency-option emergency-support" id="btn-emergency-support">
+                        <span class="emergency-option-icon">🛡️</span>
+                        <span class="emergency-option-text">Alert Platform Support</span>
+                    </button>
+                    <button class="emergency-option emergency-location" id="btn-emergency-location">
+                        <span class="emergency-option-icon">📍</span>
+                        <span class="emergency-option-text">Share Live Location</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Unsafe Situation Report Modal (for tradesmen) -->
+    <div class="modal-overlay" id="modal-unsafe">
+        <div class="modal">
+            <div class="modal-header">
+                <h3>⚠️ Report Unsafe Situation</h3>
+                <button class="modal-close" id="btn-unsafe-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p style="margin-bottom:1rem;color:var(--text-secondary)">This will cancel the job without penalty.
+                    Select a reason:</p>
+                <div class="unsafe-options" id="unsafe-options">
+                    <button class="unsafe-option" data-reason="location">
+                        <span class="unsafe-option-icon">📍</span>
+                        <span>Location is unsafe</span>
+                    </button>
+                    <button class="unsafe-option" data-reason="misleading">
+                        <span class="unsafe-option-icon">📝</span>
+                        <span>Job description was misleading</span>
+                    </button>
+                    <button class="unsafe-option" data-reason="harassment">
+                        <span class="unsafe-option-icon">🚫</span>
+                        <span>Harassment or inappropriate behavior</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Arrival Code Modal -->
+    <div class="modal-overlay" id="modal-arrival-code">
+        <div class="modal">
+            <div class="modal-header">
+                <h3>🔑 Arrival Verification</h3>
+                <button class="modal-close" id="btn-arrival-close">&times;</button>
+            </div>
+            <div class="modal-body" id="arrival-code-body">
+                <!-- populated by JS -->
+            </div>
+            <div class="modal-footer" id="arrival-code-footer">
+                <!-- populated by JS -->
+            </div>
+        </div>
+    </div>
+
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
     <script src="app.js"></script>
 </body>
