@@ -10,6 +10,11 @@ yarn.lock
 # Build
 dist/
 build/
+www/
+
+# Capacitor native platforms
+android/
+ios/
 
 # Logs
 npm-debug.log*
