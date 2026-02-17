@@ -260,6 +260,2692 @@
     let messagingRequestId = null;
     let unsafeReportRequestId = null;
 
+    // ===== AUTH STATE =====
+    const API_BASE = 'http://localhost:5000/api';
+    let authToken = null;
+    let authUser = null;
+
+    // ===== AUTH MODULE =====
+    const Auth = Object.freeze({
+        saveToken(token) {
+            DB.set('authToken', token);
+            authToken = token;
+        },
+
+        getToken() {
+            if (authToken) return authToken;
+            authToken = DB.get('authToken');
+            return authToken;
+        },
+
+        clearToken() {
+            DB.remove('authToken');
+            authToken = null;
+            authUser = null;
+        },
+
+        isLoggedIn() {
+            return !!this.getToken();
+        },
+
+        decodeToken(token) {
+            try {
+                const payload = token.split('.')[1];
+                return JSON.parse(atob(payload));
+            } catch {
+                return null;
+            }
+        },
+
+        async apiCall(endpoint, options = {}) {
+            const headers = { 'Content-Type': 'application/json' };
+            const token = this.getToken();
+            if (token) headers['Authorization'] = 'Bearer ' + token;
+
+            const res = await fetch(API_BASE + endpoint, {
+                ...options,
+                headers: { ...headers, ...options.headers }
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                const err = new Error(data.message || 'Request failed');
+                err.status = res.status;
+                err.field = data.field;
+                throw err;
+            }
+            return data;
+        },
+
+        async signup(email, password, confirmPassword, userType) {
+            const data = await this.apiCall('/auth/signup', {
+                method: 'POST',
+                body: JSON.stringify({ email, password, confirmPassword, userType })
+            });
+            this.saveToken(data.token);
+            authUser = data.user;
+            return data;
+        },
+
+        async login(email, password) {
+            const data = await this.apiCall('/auth/login', {
+                method: 'POST',
+                body: JSON.stringify({ email, password })
+            });
+            this.saveToken(data.token);
+            authUser = data.user;
+            return data;
+        },
+
+        logout() {
+            this.clearToken();
+        }
+    });
+
+    // ===== AUTH VALIDATION =====
+    function isStrongPassword(str) {
+        return /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/.test(str);
+    }
+
+    function showAuthView(viewId) {
+        $('auth-area').classList.remove('hidden');
+        $('customer-area').classList.add('hidden');
+        $('provider-area').classList.add('hidden');
+        $('nav-tabs').style.display = 'none';
+        $('btn-logout').style.display = 'none';
+
+        $('auth-area').querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        const target = $(viewId);
+        if (target) target.classList.add('active');
+    }
+
+    function hideAuthViews() {
+        $('auth-area').classList.add('hidden');
+        $('nav-tabs').style.display = '';
+        $('btn-logout').style.display = 'inline-flex';
+    }
+
+    function clearAuthErrors() {
+        ['error-login-email', 'error-login-password', 'error-login-general',
+         'error-signup-email', 'error-signup-password', 'error-signup-confirm', 'error-signup-general']
+            .forEach(id => { const el = $(id); if (el) el.textContent = ''; });
+    }
+
+    function validateLoginForm() {
+        let valid = true;
+        const email = $('login-email').value.trim();
+        const password = $('login-password').value;
+
+        $('error-login-email').textContent = '';
+        $('error-login-password').textContent = '';
+        $('error-login-general').textContent = '';
+
+        if (!email || !Security.isValidEmail(email)) {
+            $('error-login-email').textContent = 'Please enter a valid email address';
+            valid = false;
+        }
+        if (!password) {
+            $('error-login-password').textContent = 'Password is required';
+            valid = false;
+        }
+        return valid;
+    }
+
+    function validateSignupForm() {
+        let valid = true;
+        const email = $('signup-email').value.trim();
+        const password = $('signup-password').value;
+        const confirm = $('signup-confirm').value;
+
+        ['error-signup-email', 'error-signup-password', 'error-signup-confirm', 'error-signup-general']
+            .forEach(id => $(id).textContent = '');
+
+        if (!email || !Security.isValidEmail(email)) {
+            $('error-signup-email').textContent = 'Please enter a valid email address';
+            valid = false;
+        }
+        if (!isStrongPassword(password)) {
+            $('error-signup-password').textContent = 'Min 8 characters with 1 uppercase letter and 1 number';
+            valid = false;
+        }
+        if (password !== confirm) {
+            $('error-signup-confirm').textContent = 'Passwords do not match';
+            valid = false;
+        }
+        return valid;
+    }
+
+    function onAuthSuccess() {
+        hideAuthViews();
+        clearAuthErrors();
+
+        if (authUser.userType === 'admin') {
+            // Hide nav tabs for admin
+            $('nav-tabs').style.display = 'none';
+            $('customer-area').classList.add('hidden');
+            $('provider-area').classList.add('hidden');
+            $('admin-area').classList.remove('hidden');
+            loadAdminDashboard();
+        } else {
+            $('admin-area').classList.add('hidden');
+            switchMode(authUser.userType);
+        }
+
+        showToast('Welcome to TradeConnect!');
+    }
+
+    // ===== CUSTOMER PROFILE =====
+    let customerProfilePictureData = '';
+
+    async function renderCustomerProfile() {
+        // Pre-fill email from auth
+        $('cp-email').value = authUser ? authUser.email : '';
+
+        try {
+            const data = await Auth.apiCall('/customer/profile');
+            const p = data.profile;
+
+            // Fill form fields
+            $('cp-fullname').value = p.fullName || '';
+            $('cp-phone').value = p.phone || '';
+            $('cp-email').value = p.email || '';
+            $('cp-street').value = (p.address && p.address.street) || '';
+            $('cp-suburb').value = (p.address && p.address.suburb) || '';
+            $('cp-city').value = (p.address && p.address.city) || '';
+            $('cp-province').value = (p.address && p.address.province) || '';
+            $('cp-postalcode').value = (p.address && p.address.postalCode) || '';
+            $('cp-country').value = (p.address && p.address.country) || 'South Africa';
+
+            // Profile picture
+            customerProfilePictureData = p.profilePicture || '';
+            updateProfilePicturePreview();
+
+            // Update display card
+            updateProfileDisplayCard(p);
+        } catch (err) {
+            if (err.status === 401) {
+                Auth.clearToken();
+                showAuthView('view-login');
+                return;
+            }
+            showToast('Could not load profile', 'error');
+        }
+    }
+
+    function updateProfileDisplayCard(profile) {
+        const name = profile.fullName || 'Your Name';
+        const email = profile.email || (authUser ? authUser.email : '');
+        const phone = profile.phone || '';
+
+        $('profile-display-name').textContent = name;
+        $('profile-display-email').textContent = email;
+        $('profile-display-phone').textContent = phone;
+
+        // Avatar
+        const avatarEl = $('profile-avatar-display');
+        if (profile.profilePicture) {
+            avatarEl.innerHTML = '<img src="' + esc(profile.profilePicture) + '" alt="Profile">';
+        } else {
+            const initials = name.split(' ').map(w => w[0] || '').join('').toUpperCase().slice(0, 2);
+            if (initials && initials !== 'YN') {
+                avatarEl.innerHTML = '<span style="font-size:1.5rem;font-weight:700">' + esc(initials) + '</span>';
+            } else {
+                avatarEl.innerHTML = '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>';
+            }
+        }
+    }
+
+    function updateProfilePicturePreview() {
+        const preview = $('profile-picture-preview');
+        const removeBtn = $('btn-remove-picture');
+
+        if (customerProfilePictureData) {
+            preview.innerHTML = '<img src="' + customerProfilePictureData + '" alt="Preview">';
+            preview.classList.add('has-image');
+            removeBtn.style.display = 'inline-flex';
+        } else {
+            preview.innerHTML = '<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>';
+            preview.classList.remove('has-image');
+            removeBtn.style.display = 'none';
+        }
+    }
+
+    function handleProfilePictureSelect(file) {
+        if (!file) return;
+
+        // Validate file type
+        if (!file.type.startsWith('image/')) {
+            $('error-cp-picture').textContent = 'Please select an image file';
+            return;
+        }
+
+        // Validate file size (max 500KB)
+        if (file.size > 500 * 1024) {
+            $('error-cp-picture').textContent = 'Image must be under 500KB';
+            return;
+        }
+
+        $('error-cp-picture').textContent = '';
+
+        const reader = new FileReader();
+        reader.onload = function (e) {
+            customerProfilePictureData = e.target.result;
+            updateProfilePicturePreview();
+        };
+        reader.readAsDataURL(file);
+    }
+
+    function validateCustomerProfileForm() {
+        const form = $('customer-profile-form');
+        clearErrors(form);
+        let valid = true;
+
+        const fullName = $('cp-fullname').value.trim();
+        const phone = $('cp-phone').value.trim();
+        const street = $('cp-street').value.trim();
+        const city = $('cp-city').value.trim();
+        const province = $('cp-province').value;
+        const postalCode = $('cp-postalcode').value.trim();
+
+        if (!fullName) {
+            showFieldError('cp-fullname', 'error-cp-fullname', 'Full name is required');
+            valid = false;
+        }
+
+        if (!phone) {
+            showFieldError('cp-phone', 'error-cp-phone', 'Phone number is required');
+            valid = false;
+        } else if (!Security.isValidPhone(phone)) {
+            showFieldError('cp-phone', 'error-cp-phone', 'Please enter a valid phone number');
+            valid = false;
+        }
+
+        if (!street) {
+            showFieldError('cp-street', 'error-cp-street', 'Street address is required');
+            valid = false;
+        }
+
+        if (!city) {
+            showFieldError('cp-city', 'error-cp-city', 'City is required');
+            valid = false;
+        }
+
+        if (!province) {
+            showFieldError('cp-province', 'error-cp-province', 'Province is required');
+            valid = false;
+        }
+
+        if (!postalCode) {
+            showFieldError('cp-postalcode', 'error-cp-postalcode', 'Postal code is required');
+            valid = false;
+        }
+
+        return valid;
+    }
+
+    async function saveCustomerProfile() {
+        if (!validateCustomerProfileForm()) return;
+
+        const btn = $('btn-save-customer-profile');
+        btn.disabled = true;
+        btn.textContent = 'Saving...';
+
+        const profileData = {
+            fullName: Security.sanitizeInput($('cp-fullname').value.trim(), 100),
+            phone: Security.sanitizeInput($('cp-phone').value.trim(), 20),
+            profilePicture: customerProfilePictureData,
+            address: {
+                street: Security.sanitizeInput($('cp-street').value.trim(), 200),
+                suburb: Security.sanitizeInput($('cp-suburb').value.trim(), 100),
+                city: Security.sanitizeInput($('cp-city').value.trim(), 100),
+                province: $('cp-province').value,
+                postalCode: Security.sanitizeInput($('cp-postalcode').value.trim(), 10),
+                country: Security.sanitizeInput($('cp-country').value.trim(), 100) || 'South Africa'
+            }
+        };
+
+        try {
+            const data = await Auth.apiCall('/customer/profile', {
+                method: 'PUT',
+                body: JSON.stringify(profileData)
+            });
+
+            updateProfileDisplayCard(data.profile);
+            showToast('Profile saved successfully!');
+        } catch (err) {
+            if (err.status === 401) {
+                Auth.clearToken();
+                showAuthView('view-login');
+                return;
+            }
+            if (err.field) {
+                const fieldMap = {
+                    fullName: ['cp-fullname', 'error-cp-fullname'],
+                    phone: ['cp-phone', 'error-cp-phone'],
+                    street: ['cp-street', 'error-cp-street'],
+                    city: ['cp-city', 'error-cp-city'],
+                    province: ['cp-province', 'error-cp-province'],
+                    postalCode: ['cp-postalcode', 'error-cp-postalcode'],
+                    profilePicture: [null, 'error-cp-picture']
+                };
+                const mapping = fieldMap[err.field];
+                if (mapping) {
+                    if (mapping[0]) showFieldError(mapping[0], mapping[1], err.message);
+                    else $(mapping[1]).textContent = err.message;
+                    return;
+                }
+            }
+            showToast(err.message || 'Failed to save profile', 'error');
+        } finally {
+            btn.disabled = false;
+            btn.textContent = 'Save Profile';
+        }
+    }
+
+    // ===== PROVIDER PROFILE =====
+    let providerProfilePictureData = '';
+    let providerServiceAreas = [];
+    let providerCertifications = [];
+    let providerEditMode = false;
+
+    function renderProviderSetupForm(profile) {
+        // Pre-fill email
+        $('provider-email').value = authUser ? authUser.email : '';
+
+        if (profile) {
+            $('provider-name').value = profile.fullName || '';
+            $('provider-phone').value = profile.phone || '';
+            $('provider-business').value = profile.businessName || '';
+            $('provider-specialty').value = profile.tradeSpecialty || '';
+            $('provider-experience').value = profile.yearsExperience || '';
+            $('provider-callout').value = profile.calloutFee || '';
+            $('provider-bio').value = profile.bio || '';
+
+            providerProfilePictureData = profile.profilePicture || '';
+            providerServiceAreas = profile.serviceAreas || [];
+            providerCertifications = (profile.certifications || []).map(c => ({
+                name: c.name || '',
+                fileData: c.fileData || '',
+                fileType: c.fileType || '',
+                issueDate: c.issueDate ? c.issueDate.split('T')[0] : '',
+                expiryDate: c.expiryDate ? c.expiryDate.split('T')[0] : '',
+                status: c.status || 'Pending Verification'
+            }));
+
+            // Check categories
+            $$('#provider-categories .checkbox-item').forEach(item => {
+                const cb = item.querySelector('input');
+                const checked = profile.categories && profile.categories.includes(cb.value);
+                cb.checked = checked;
+                item.classList.toggle('checked', checked);
+            });
+        } else {
+            providerProfilePictureData = '';
+            providerServiceAreas = [];
+            providerCertifications = [];
+        }
+
+        updateProviderPicturePreview();
+        renderServiceAreaTags();
+        renderCertificationEntries();
+    }
+
+    async function loadProviderProfile() {
+        try {
+            const data = await Auth.apiCall('/provider/profile');
+            return data.profile;
+        } catch (err) {
+            if (err.status === 401) {
+                Auth.clearToken();
+                showAuthView('view-login');
+            }
+            return null;
+        }
+    }
+
+    function updateProviderPicturePreview() {
+        const preview = $('provider-picture-preview');
+        const removeBtn = $('btn-remove-provider-picture');
+
+        if (providerProfilePictureData) {
+            preview.innerHTML = '<img src="' + providerProfilePictureData + '" alt="Preview">';
+            preview.classList.add('has-image');
+            removeBtn.style.display = 'inline-flex';
+        } else {
+            preview.innerHTML = '<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>';
+            preview.classList.remove('has-image');
+            removeBtn.style.display = 'none';
+        }
+    }
+
+    function handleProviderPictureSelect(file) {
+        if (!file) return;
+        if (!file.type.startsWith('image/')) {
+            $('error-provider-picture').textContent = 'Please select an image file';
+            return;
+        }
+        if (file.size > 500 * 1024) {
+            $('error-provider-picture').textContent = 'Image must be under 500KB';
+            return;
+        }
+        $('error-provider-picture').textContent = '';
+        const reader = new FileReader();
+        reader.onload = function (e) {
+            providerProfilePictureData = e.target.result;
+            updateProviderPicturePreview();
+        };
+        reader.readAsDataURL(file);
+    }
+
+    // Service area tag management
+    function renderServiceAreaTags() {
+        const container = $('service-area-tags');
+        container.innerHTML = providerServiceAreas.map((area, i) =>
+            '<span class="service-area-tag">' + esc(area) +
+            '<button type="button" data-idx="' + i + '" title="Remove">&times;</button></span>'
+        ).join('');
+
+        container.querySelectorAll('button').forEach(btn => {
+            btn.addEventListener('click', () => {
+                providerServiceAreas.splice(parseInt(btn.dataset.idx), 1);
+                renderServiceAreaTags();
+            });
+        });
+    }
+
+    function addServiceArea() {
+        const input = $('service-area-input');
+        const area = input.value.trim();
+        if (!area) return;
+        if (providerServiceAreas.length >= 20) {
+            showToast('Maximum 20 service areas', 'warning');
+            return;
+        }
+        if (!providerServiceAreas.includes(area)) {
+            providerServiceAreas.push(area);
+            renderServiceAreaTags();
+        }
+        input.value = '';
+        input.focus();
+    }
+
+    // Certification entry management
+    function renderCertificationEntries() {
+        const container = $('cert-list');
+        container.innerHTML = providerCertifications.map((cert, i) =>
+            '<div class="cert-item" data-cert-idx="' + i + '">' +
+                '<div class="cert-item-header">' +
+                    '<strong>Certification #' + (i + 1) + '</strong>' +
+                    '<button type="button" class="cert-remove-btn" data-idx="' + i + '" title="Remove">' +
+                        '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>' +
+                    '</button>' +
+                '</div>' +
+                '<div class="form-group">' +
+                    '<label>Certification Name <span class="required">*</span></label>' +
+                    '<input type="text" class="cert-name" value="' + esc(cert.name) + '" placeholder="e.g. Master Plumber License" maxlength="150">' +
+                '</div>' +
+                '<div class="form-group">' +
+                    '<label>Upload Document (PDF or Image)</label>' +
+                    '<input type="file" class="cert-file" accept="image/*,.pdf" style="font-size:0.85rem">' +
+                    '<div class="cert-file-info' + (cert.fileData ? ' attached' : '') + '">' +
+                        (cert.fileData ? 'File attached' : 'No file uploaded') +
+                    '</div>' +
+                '</div>' +
+                '<div class="form-row">' +
+                    '<div class="form-group">' +
+                        '<label>Issue Date</label>' +
+                        '<input type="date" class="cert-issue" value="' + (cert.issueDate || '') + '">' +
+                    '</div>' +
+                    '<div class="form-group">' +
+                        '<label>Expiry Date</label>' +
+                        '<input type="date" class="cert-expiry" value="' + (cert.expiryDate || '') + '">' +
+                    '</div>' +
+                '</div>' +
+            '</div>'
+        ).join('');
+
+        // Wire up remove buttons
+        container.querySelectorAll('.cert-remove-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                providerCertifications.splice(parseInt(btn.dataset.idx), 1);
+                renderCertificationEntries();
+            });
+        });
+
+        // Wire up file inputs
+        container.querySelectorAll('.cert-file').forEach((input, i) => {
+            input.addEventListener('change', (e) => {
+                if (e.target.files && e.target.files[0]) {
+                    handleCertFileSelect(i, e.target.files[0]);
+                }
+            });
+        });
+
+        // Wire up name/date changes to sync back to state
+        container.querySelectorAll('.cert-item').forEach((item, i) => {
+            const nameInput = item.querySelector('.cert-name');
+            const issueInput = item.querySelector('.cert-issue');
+            const expiryInput = item.querySelector('.cert-expiry');
+
+            nameInput.addEventListener('input', () => { providerCertifications[i].name = nameInput.value; });
+            issueInput.addEventListener('change', () => { providerCertifications[i].issueDate = issueInput.value; });
+            expiryInput.addEventListener('change', () => { providerCertifications[i].expiryDate = expiryInput.value; });
+        });
+    }
+
+    function addCertificationEntry() {
+        if (providerCertifications.length >= 10) {
+            showToast('Maximum 10 certifications', 'warning');
+            return;
+        }
+        providerCertifications.push({
+            name: '', fileData: '', fileType: '',
+            issueDate: '', expiryDate: '', status: 'Pending Verification'
+        });
+        renderCertificationEntries();
+    }
+
+    function handleCertFileSelect(index, file) {
+        if (!file) return;
+        const isImage = file.type.startsWith('image/');
+        const isPDF = file.type === 'application/pdf';
+
+        if (!isImage && !isPDF) {
+            showToast('Please upload an image or PDF file', 'warning');
+            return;
+        }
+        if (file.size > 1024 * 1024) {
+            showToast('Certification file must be under 1MB', 'warning');
+            return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = function (e) {
+            providerCertifications[index].fileData = e.target.result;
+            providerCertifications[index].fileType = file.type;
+            // Update the info text
+            const item = $$('.cert-item')[index];
+            if (item) {
+                const info = item.querySelector('.cert-file-info');
+                info.textContent = 'File attached';
+                info.classList.add('attached');
+            }
+        };
+        reader.readAsDataURL(file);
+    }
+
+    function validateProviderProfileForm() {
+        const form = $('provider-profile-form');
+        clearErrors(form);
+        let valid = true;
+
+        const name = $('provider-name').value.trim();
+        const phone = $('provider-phone').value.trim();
+        const callout = $('provider-callout').value;
+        const bio = $('provider-bio').value.trim();
+        const cats = [...$('provider-categories').querySelectorAll('input:checked')].map(c => c.value);
+
+        if (!name) {
+            showFieldError('provider-name', 'error-provider-name', 'Full name is required');
+            valid = false;
+        }
+        if (!phone) {
+            showFieldError('provider-phone', 'error-provider-phone', 'Phone number is required');
+            valid = false;
+        } else if (!Security.isValidPhone(phone)) {
+            showFieldError('provider-phone', 'error-provider-phone', 'Please enter a valid phone number');
+            valid = false;
+        }
+        if (cats.length === 0) {
+            $('error-provider-categories').textContent = 'Select at least one service category';
+            valid = false;
+        }
+        if (!callout || Number(callout) < 0) {
+            showFieldError('provider-callout', 'error-provider-callout', 'Callout fee must be a positive number');
+            valid = false;
+        }
+        if (!bio) {
+            showFieldError('provider-bio', 'error-provider-bio', 'Bio/description is required');
+            valid = false;
+        }
+
+        // Validate cert names
+        for (let i = 0; i < providerCertifications.length; i++) {
+            if (!providerCertifications[i].name.trim()) {
+                $('error-provider-certs').textContent = 'All certifications must have a name';
+                valid = false;
+                break;
+            }
+        }
+
+        return valid;
+    }
+
+    async function saveProviderProfileToAPI() {
+        if (!validateProviderProfileForm()) return;
+
+        const btn = $('btn-save-profile');
+        btn.disabled = true;
+        btn.textContent = 'Saving...';
+
+        // Sync cert names/dates from DOM before saving
+        $$('.cert-item').forEach((item, i) => {
+            if (providerCertifications[i]) {
+                providerCertifications[i].name = item.querySelector('.cert-name').value;
+                providerCertifications[i].issueDate = item.querySelector('.cert-issue').value;
+                providerCertifications[i].expiryDate = item.querySelector('.cert-expiry').value;
+            }
+        });
+
+        const cats = [...$('provider-categories').querySelectorAll('input:checked')].map(c => c.value);
+
+        const profileData = {
+            fullName: Security.sanitizeInput($('provider-name').value.trim(), 100),
+            phone: Security.sanitizeInput($('provider-phone').value.trim(), 20),
+            profilePicture: providerProfilePictureData,
+            businessName: Security.sanitizeInput($('provider-business').value.trim(), 150),
+            tradeSpecialty: $('provider-specialty').value,
+            yearsExperience: parseInt($('provider-experience').value) || 0,
+            calloutFee: parseFloat($('provider-callout').value) || 0,
+            serviceAreas: providerServiceAreas,
+            bio: Security.sanitizeInput($('provider-bio').value.trim(), 2000),
+            categories: cats,
+            available: true,
+            certifications: providerCertifications.filter(c => c.name.trim())
+        };
+
+        try {
+            const data = await Auth.apiCall('/provider/profile', {
+                method: 'PUT',
+                body: JSON.stringify(profileData)
+            });
+
+            // Also update localStorage for local rendering compatibility
+            const localProvider = {
+                id: authUser.id,
+                name: profileData.fullName,
+                email: authUser.email,
+                phone: profileData.phone,
+                categories: profileData.categories,
+                rate: profileData.calloutFee,
+                bio: profileData.bio,
+                rating: data.profile.rating || 0,
+                reviewCount: data.profile.reviewCount || 0,
+                available: profileData.available,
+                businessName: profileData.businessName,
+                tradeSpecialty: profileData.tradeSpecialty,
+                yearsExperience: profileData.yearsExperience,
+                profilePicture: profileData.profilePicture,
+                certifications: data.profile.certifications,
+                avgResponseTime: data.profile.avgResponseTime,
+                serviceAreas: profileData.serviceAreas
+            };
+
+            setMyProvider(localProvider);
+
+            // Update global providers list
+            const providers = getProviders();
+            const idx = providers.findIndex(p => p.id === authUser.id);
+            if (idx >= 0) {
+                providers[idx] = { ...providers[idx], ...localProvider };
+            } else {
+                providers.push(localProvider);
+            }
+            setProviders(providers);
+
+            showView('view-provider-dashboard', 'provider-area');
+            renderProviderDashboard();
+            showToast('Profile saved successfully!');
+        } catch (err) {
+            if (err.status === 401) {
+                Auth.clearToken();
+                showAuthView('view-login');
+                return;
+            }
+            if (err.field) {
+                const fieldMap = {
+                    fullName: ['provider-name', 'error-provider-name'],
+                    phone: ['provider-phone', 'error-provider-phone'],
+                    calloutFee: ['provider-callout', 'error-provider-callout'],
+                    bio: ['provider-bio', 'error-provider-bio'],
+                    categories: [null, 'error-provider-categories'],
+                    certifications: [null, 'error-provider-certs'],
+                    profilePicture: [null, 'error-provider-picture']
+                };
+                const mapping = fieldMap[err.field];
+                if (mapping) {
+                    if (mapping[0]) showFieldError(mapping[0], mapping[1], err.message);
+                    else $(mapping[1]).textContent = err.message;
+                    return;
+                }
+            }
+            showToast(err.message || 'Failed to save profile', 'error');
+        } finally {
+            btn.disabled = false;
+            btn.textContent = providerEditMode ? 'Save Changes' : 'Create Profile & Start';
+        }
+    }
+
+    function renderCertificationBadges(certifications) {
+        const container = $('provider-cert-badges');
+        if (!certifications || certifications.length === 0) {
+            container.innerHTML = '<span style="font-size:0.82rem;color:var(--text-muted)">No certifications added</span>';
+            return;
+        }
+
+        container.innerHTML = certifications.map(cert => {
+            let badgeClass = 'pending';
+            let icon = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
+
+            if (cert.status === 'Verified') {
+                badgeClass = 'verified';
+                icon = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>';
+            } else if (cert.status === 'Expired') {
+                badgeClass = 'expired';
+                icon = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>';
+            }
+
+            return '<span class="cert-badge ' + badgeClass + '">' + icon + ' ' + esc(cert.name) + '</span>';
+        }).join('');
+    }
+
+    function renderProviderResponseTime(avgResponseTime) {
+        const container = $('provider-response-time');
+        container.innerHTML =
+            '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>' +
+            'Avg Response: <span class="response-time-value">' + esc(avgResponseTime || 'N/A') + '</span>';
+    }
+
+    // ===== ID VERIFICATION =====
+    let verificationFileData = {
+        idFront: { data: '', type: '' },
+        idBack: { data: '', type: '' },
+        selfie: { data: '', type: '' },
+        proofOfAddress: { data: '', type: '' }
+    };
+    let currentVerificationStatus = 'Not Verified';
+    let currentAdminFilter = 'all';
+    let adminVerifications = [];
+    let currentReviewId = null;
+
+    function resetVerificationFileData() {
+        verificationFileData = {
+            idFront: { data: '', type: '' },
+            idBack: { data: '', type: '' },
+            selfie: { data: '', type: '' },
+            proofOfAddress: { data: '', type: '' }
+        };
+    }
+
+    async function loadVerificationStatus() {
+        try {
+            const data = await Auth.apiCall('/provider/verification/status');
+            currentVerificationStatus = data.verification.status;
+            return data.verification;
+        } catch (err) {
+            console.error('[Verification] Load status error:', err.message);
+            currentVerificationStatus = 'Not Verified';
+            return null;
+        }
+    }
+
+    function renderVerificationBadgeInDashboard(status) {
+        const headerEl = $('provider-dashboard-header');
+        if (!headerEl) return;
+
+        // Remove existing badge
+        const existing = headerEl.querySelector('.id-verification-badge');
+        if (existing) existing.remove();
+
+        let badgeClass = 'badge-not-verified';
+        let label = 'Not Verified';
+        let icon = '○';
+
+        if (status === 'Pending Review') {
+            badgeClass = 'badge-pending';
+            label = 'Pending Review';
+            icon = '⏳';
+        } else if (status === 'Verified') {
+            badgeClass = 'badge-verified';
+            label = 'ID Verified';
+            icon = '✔';
+        } else if (status === 'Rejected') {
+            badgeClass = 'badge-rejected';
+            label = 'Rejected';
+            icon = '✕';
+        }
+
+        const badge = document.createElement('span');
+        badge.className = 'id-verification-badge ' + badgeClass;
+        badge.textContent = icon + ' ' + label;
+
+        const nameEl = headerEl.querySelector('.provider-profile-name');
+        if (nameEl) nameEl.appendChild(badge);
+
+        // Show/hide verify button
+        const existingBtn = headerEl.querySelector('.btn-verify-identity');
+        if (existingBtn) existingBtn.remove();
+
+        if (status !== 'Verified' && status !== 'Pending Review') {
+            const btnContainer = headerEl.querySelector('div[style*="display:flex"]');
+            if (btnContainer) {
+                const verifyBtn = document.createElement('button');
+                verifyBtn.className = 'btn btn-outline btn-sm btn-verify-identity';
+                verifyBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg> Verify Identity';
+                verifyBtn.addEventListener('click', () => openVerificationForm());
+                btnContainer.prepend(verifyBtn);
+            }
+        }
+    }
+
+    async function openVerificationForm() {
+        resetVerificationFileData();
+
+        // Reset previews
+        ['id-front', 'id-back', 'selfie', 'proof-address'].forEach(field => {
+            const preview = $('preview-' + field);
+            if (preview) {
+                const area = $('upload-' + field);
+                if (area) area.classList.remove('has-file');
+            }
+        });
+
+        // Load current status
+        const verification = await loadVerificationStatus();
+
+        // Update status banner
+        updateVerificationStatusBanner(verification);
+
+        // Pre-fill text fields if data exists
+        if (verification && verification.fullName) {
+            $('verify-fullname').value = verification.fullName;
+            $('verify-id-number').value = verification.idNumber || '';
+            if (verification.dateOfBirth) {
+                const dob = new Date(verification.dateOfBirth);
+                $('verify-dob').value = dob.toISOString().split('T')[0];
+            }
+        } else if (authUser) {
+            $('verify-fullname').value = '';
+            $('verify-id-number').value = '';
+            $('verify-dob').value = '';
+        }
+
+        // Reset file previews to default SVG
+        resetDocPreview('id-front', 'ID Front');
+        resetDocPreview('id-back', 'ID Back');
+        resetDocPreview('selfie', 'Selfie');
+        resetDocPreview('proof-address', 'Proof of Address');
+
+        // Disable form if pending or verified
+        const formDisabled = verification && (verification.status === 'Pending Review' || verification.status === 'Verified');
+        const form = $('verification-form');
+        const inputs = form.querySelectorAll('input, button[type="submit"]');
+        inputs.forEach(inp => {
+            if (inp.type !== 'button' && inp.id !== 'btn-back-verification') {
+                inp.disabled = formDisabled;
+            }
+        });
+        const uploadAreas = form.querySelectorAll('.doc-upload-area');
+        uploadAreas.forEach(area => {
+            area.style.pointerEvents = formDisabled ? 'none' : '';
+            area.style.opacity = formDisabled ? '0.6' : '';
+        });
+
+        showView('view-provider-verification', 'provider-area');
+    }
+
+    function resetDocPreview(fieldId, label) {
+        const preview = $('preview-' + fieldId);
+        if (!preview) return;
+
+        const svgMap = {
+            'id-front': '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M12 9v4"/><circle cx="12" cy="16" r="0.5"/></svg>',
+            'id-back': '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M12 9v4"/><circle cx="12" cy="16" r="0.5"/></svg>',
+            'selfie': '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>',
+            'proof-address': '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>'
+        };
+
+        preview.innerHTML = (svgMap[fieldId] || '') + '<span>Click to upload</span>';
+        const area = $('upload-' + fieldId);
+        if (area) area.classList.remove('has-file');
+    }
+
+    function updateVerificationStatusBanner(verification) {
+        const banner = $('verification-status-banner');
+        if (!banner) return;
+
+        if (!verification || verification.status === 'Not Verified') {
+            banner.style.display = 'none';
+            return;
+        }
+
+        banner.style.display = 'flex';
+        banner.className = 'verification-status-banner';
+
+        const iconEl = $('verification-status-icon');
+        const labelEl = $('verification-status-label');
+        const detailEl = $('verification-status-detail');
+
+        if (verification.status === 'Pending Review') {
+            banner.classList.add('status-pending');
+            iconEl.textContent = '⏳';
+            labelEl.textContent = 'Pending Review';
+            detailEl.textContent = 'Your documents are being reviewed. This usually takes 1-2 business days.';
+        } else if (verification.status === 'Verified') {
+            banner.classList.add('status-verified');
+            iconEl.textContent = '✔';
+            labelEl.textContent = 'Verified';
+            detailEl.textContent = 'Your identity has been verified. You can now accept jobs.';
+        } else if (verification.status === 'Rejected') {
+            banner.classList.add('status-rejected');
+            iconEl.textContent = '✕';
+            labelEl.textContent = 'Rejected';
+            detailEl.textContent = verification.rejectionReason
+                ? 'Reason: ' + Security.escapeHTML(verification.rejectionReason)
+                : 'Your verification was rejected. Please resubmit with correct documents.';
+        }
+    }
+
+    function handleVerificationFileSelect(fieldName, file) {
+        const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'application/pdf'];
+        const MAX_SIZE = 5 * 1024 * 1024; // 5MB
+
+        if (!ALLOWED_TYPES.includes(file.type)) {
+            showToast('Only JPG, PNG, and PDF files are accepted', 'error');
+            return;
+        }
+
+        if (file.size > MAX_SIZE) {
+            showToast('File exceeds 5MB limit', 'error');
+            return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const fieldKey = fieldName.replace(/-([a-z])/g, (m, c) => c.toUpperCase());
+            // Map field names: id-front -> idFront, id-back -> idBack, selfie -> selfie, proof-address -> proofOfAddress
+            let dataKey = fieldKey;
+            if (fieldName === 'proof-address') dataKey = 'proofOfAddress';
+            else if (fieldName === 'id-front') dataKey = 'idFront';
+            else if (fieldName === 'id-back') dataKey = 'idBack';
+
+            verificationFileData[dataKey] = {
+                data: e.target.result,
+                type: file.type
+            };
+
+            updateVerificationPreview(fieldName, e.target.result, file.type);
+        };
+        reader.readAsDataURL(file);
+    }
+
+    function updateVerificationPreview(fieldName, data, type) {
+        const preview = $('preview-' + fieldName);
+        const area = $('upload-' + fieldName);
+        if (!preview) return;
+
+        if (type === 'application/pdf') {
+            preview.innerHTML = '<div class="pdf-indicator"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg> PDF uploaded</div>';
+        } else {
+            preview.innerHTML = '<img src="' + data + '" alt="Preview">';
+        }
+
+        if (area) area.classList.add('has-file');
+    }
+
+    function validateVerificationForm() {
+        let valid = true;
+        clearErrors($('verification-form'));
+
+        const fullName = $('verify-fullname').value.trim();
+        const idNumber = $('verify-id-number').value.trim();
+        const dob = $('verify-dob').value;
+
+        if (!fullName) {
+            showFieldError('verify-fullname', 'error-verify-fullname', 'Full name is required');
+            valid = false;
+        }
+
+        if (!idNumber) {
+            showFieldError('verify-id-number', 'error-verify-id-number', 'ID number is required');
+            valid = false;
+        }
+
+        if (!dob) {
+            $('error-verify-dob').textContent = 'Date of birth is required';
+            valid = false;
+        }
+
+        if (!verificationFileData.idFront.data) {
+            $('error-id-front').textContent = 'ID front is required';
+            valid = false;
+        }
+
+        if (!verificationFileData.idBack.data) {
+            $('error-id-back').textContent = 'ID back is required';
+            valid = false;
+        }
+
+        if (!verificationFileData.selfie.data) {
+            $('error-selfie').textContent = 'Selfie is required';
+            valid = false;
+        }
+
+        if (!verificationFileData.proofOfAddress.data) {
+            $('error-proof-address').textContent = 'Proof of address is required';
+            valid = false;
+        }
+
+        return valid;
+    }
+
+    async function submitVerification() {
+        if (!validateVerificationForm()) return;
+
+        const btn = $('btn-submit-verification');
+        btn.disabled = true;
+        btn.textContent = 'Submitting...';
+
+        try {
+            const payload = {
+                fullName: Security.sanitizeInput($('verify-fullname').value.trim(), 100),
+                idNumber: Security.sanitizeInput($('verify-id-number').value.trim(), 20),
+                dateOfBirth: $('verify-dob').value,
+                idFrontData: verificationFileData.idFront.data,
+                idFrontType: verificationFileData.idFront.type,
+                idBackData: verificationFileData.idBack.data,
+                idBackType: verificationFileData.idBack.type,
+                selfieData: verificationFileData.selfie.data,
+                selfieType: verificationFileData.selfie.type,
+                proofOfAddressData: verificationFileData.proofOfAddress.data,
+                proofOfAddressType: verificationFileData.proofOfAddress.type
+            };
+
+            await Auth.apiCall('/provider/verification/submit', {
+                method: 'POST',
+                body: JSON.stringify(payload)
+            });
+
+            showToast('Verification submitted successfully!', 'success');
+            currentVerificationStatus = 'Pending Review';
+
+            // Go back to dashboard
+            showView('view-provider-dashboard', 'provider-area');
+            renderProviderDashboard();
+            loadVerificationStatus().then(v => {
+                if (v) renderVerificationBadgeInDashboard(v.status);
+            });
+        } catch (err) {
+            if (err.field) {
+                const fieldMap = {
+                    fullName: 'error-verify-fullname',
+                    idNumber: 'error-verify-id-number',
+                    dateOfBirth: 'error-verify-dob',
+                    idFront: 'error-id-front',
+                    idBack: 'error-id-back',
+                    selfie: 'error-selfie',
+                    proofOfAddress: 'error-proof-address'
+                };
+                const errorEl = $(fieldMap[err.field]);
+                if (errorEl) {
+                    errorEl.textContent = err.message;
+                    return;
+                }
+            }
+            showToast(err.message || 'Failed to submit verification', 'error');
+        } finally {
+            btn.disabled = false;
+            btn.textContent = 'Submit for Verification';
+        }
+    }
+
+    // ===== ADMIN FUNCTIONS =====
+    async function loadAdminDashboard() {
+        try {
+            const data = await Auth.apiCall('/admin/verifications');
+            adminVerifications = data.verifications || [];
+
+            // Update stats
+            const pending = adminVerifications.filter(v => v.status === 'Pending Review').length;
+            const verified = adminVerifications.filter(v => v.status === 'Verified').length;
+            const rejected = adminVerifications.filter(v => v.status === 'Rejected').length;
+
+            $('admin-stat-pending').textContent = pending;
+            $('admin-stat-verified').textContent = verified;
+            $('admin-stat-rejected').textContent = rejected;
+
+            renderAdminVerificationList(currentAdminFilter);
+        } catch (err) {
+            showToast(err.message || 'Failed to load verifications', 'error');
+        }
+    }
+
+    function renderAdminVerificationList(filter) {
+        const container = $('admin-verification-list');
+        let filtered = adminVerifications;
+
+        if (filter && filter !== 'all') {
+            filtered = adminVerifications.filter(v => v.status === filter);
+        }
+
+        if (filtered.length === 0) {
+            container.innerHTML = '<div class="admin-empty-state"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><p>No verification requests found</p></div>';
+            return;
+        }
+
+        const esc = Security.escapeHTML;
+
+        container.innerHTML = filtered.map(v => {
+            const providerName = v.providerId ? (v.providerId.name || v.providerId.email) : 'Unknown';
+            const providerEmail = v.providerId ? v.providerId.email : '';
+            const date = v.submittedAt ? new Date(v.submittedAt).toLocaleDateString() : 'Not submitted';
+
+            let badgeClass = 'badge-not-verified';
+            let statusLabel = v.status;
+            if (v.status === 'Pending Review') badgeClass = 'badge-pending';
+            else if (v.status === 'Verified') badgeClass = 'badge-verified';
+            else if (v.status === 'Rejected') badgeClass = 'badge-rejected';
+
+            return '<div class="verification-card" data-vid="' + v._id + '">' +
+                '<div class="verification-card-info">' +
+                    '<div class="verification-card-name">' + esc(providerName) + '</div>' +
+                    '<div class="verification-card-email">' + esc(providerEmail) + '</div>' +
+                    '<div class="verification-card-date">Submitted: ' + esc(date) + '</div>' +
+                '</div>' +
+                '<div class="verification-card-status">' +
+                    '<span class="id-verification-badge ' + badgeClass + '">' + esc(statusLabel) + '</span>' +
+                '</div>' +
+            '</div>';
+        }).join('');
+
+        // Wire up click handlers
+        container.querySelectorAll('.verification-card').forEach(card => {
+            card.addEventListener('click', () => {
+                openAdminReview(card.dataset.vid);
+            });
+        });
+    }
+
+    async function openAdminReview(verificationId) {
+        currentReviewId = verificationId;
+        const esc = Security.escapeHTML;
+
+        try {
+            const data = await Auth.apiCall('/admin/verification/' + verificationId);
+            const v = data.verification;
+
+            // Provider info
+            const providerName = v.providerId ? (v.providerId.name || v.providerId.email) : 'Unknown';
+            const providerEmail = v.providerId ? v.providerId.email : '';
+            const dob = v.dateOfBirth ? new Date(v.dateOfBirth).toLocaleDateString() : 'N/A';
+            const submitted = v.submittedAt ? new Date(v.submittedAt).toLocaleDateString() : 'N/A';
+
+            let badgeClass = 'badge-not-verified';
+            if (v.status === 'Pending Review') badgeClass = 'badge-pending';
+            else if (v.status === 'Verified') badgeClass = 'badge-verified';
+            else if (v.status === 'Rejected') badgeClass = 'badge-rejected';
+
+            $('admin-review-info').innerHTML =
+                '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem">' +
+                    '<h3 style="margin:0">' + esc(v.fullName) + '</h3>' +
+                    '<span class="id-verification-badge ' + badgeClass + '">' + esc(v.status) + '</span>' +
+                '</div>' +
+                '<div class="admin-review-info-grid">' +
+                    '<div class="admin-review-field"><label>Email</label><span>' + esc(providerEmail) + '</span></div>' +
+                    '<div class="admin-review-field"><label>ID Number</label><span>' + esc(v.idNumber) + '</span></div>' +
+                    '<div class="admin-review-field"><label>Date of Birth</label><span>' + esc(dob) + '</span></div>' +
+                    '<div class="admin-review-field"><label>Submitted</label><span>' + esc(submitted) + '</span></div>' +
+                '</div>' +
+                (v.rejectionReason ? '<div style="margin-top:1rem;padding:0.75rem;background:var(--danger-bg);border-radius:var(--radius-sm)"><strong>Rejection Reason:</strong> ' + esc(v.rejectionReason) + '</div>' : '');
+
+            // Document viewers
+            $('admin-review-docs').innerHTML =
+                renderAdminDocViewer(v.idFrontData, v.idFrontType, 'ID Front') +
+                renderAdminDocViewer(v.idBackData, v.idBackType, 'ID Back') +
+                renderAdminDocViewer(v.selfieData, v.selfieType, 'Selfie') +
+                renderAdminDocViewer(v.proofOfAddressData, v.proofOfAddressType, 'Proof of Address');
+
+            // Show/hide actions based on status
+            const actionsEl = $('admin-review-actions');
+            if (v.status === 'Pending Review') {
+                actionsEl.style.display = '';
+                $('admin-reject-reason').value = '';
+            } else {
+                actionsEl.style.display = 'none';
+            }
+
+            showView('view-admin-review', 'admin-area');
+        } catch (err) {
+            showToast(err.message || 'Failed to load verification', 'error');
+        }
+    }
+
+    function renderAdminDocViewer(data, type, label) {
+        const esc = Security.escapeHTML;
+        let content = '<div style="padding:2rem;text-align:center;color:var(--text-muted)">No document uploaded</div>';
+
+        if (data) {
+            if (type === 'application/pdf') {
+                content = '<a class="pdf-link" href="' + data + '" download="' + esc(label) + '.pdf" target="_blank">' +
+                    '<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>' +
+                    'View / Download PDF</a>';
+            } else {
+                content = '<img src="' + data + '" alt="' + esc(label) + '">';
+            }
+        }
+
+        return '<div class="doc-viewer">' +
+            '<div class="doc-viewer-label">' + esc(label) + '</div>' +
+            '<div class="doc-viewer-content">' + content + '</div>' +
+        '</div>';
+    }
+
+    async function approveVerification() {
+        if (!currentReviewId) return;
+
+        try {
+            await Auth.apiCall('/admin/verification/' + currentReviewId + '/approve', {
+                method: 'PUT'
+            });
+
+            showToast('Verification approved!', 'success');
+            showView('view-admin-dashboard', 'admin-area');
+            loadAdminDashboard();
+        } catch (err) {
+            showToast(err.message || 'Failed to approve', 'error');
+        }
+    }
+
+    async function rejectVerification() {
+        if (!currentReviewId) return;
+
+        const reason = $('admin-reject-reason').value.trim();
+        if (!reason) {
+            showToast('Please provide a rejection reason', 'warning');
+            $('admin-reject-reason').focus();
+            return;
+        }
+
+        try {
+            await Auth.apiCall('/admin/verification/' + currentReviewId + '/reject', {
+                method: 'PUT',
+                body: JSON.stringify({ rejectionReason: reason })
+            });
+
+            showToast('Verification rejected', 'info');
+            showView('view-admin-dashboard', 'admin-area');
+            loadAdminDashboard();
+        } catch (err) {
+            showToast(err.message || 'Failed to reject', 'error');
+        }
+    }
+
+    // ===== JOB POSTING SYSTEM =====
+    let jobPhotos = []; // Array of {data, type} objects, max 5
+    let providerSearchResults = [];
+    let jobFilterCategory = '';
+
+    // ===== SMART AUTO-FILL =====
+    let currentSuggestions = null;
+    let descriptionDebounceTimer = null;
+
+    const CATEGORY_KEYWORDS = {
+        plumbing: ['leak', 'leaking', 'pipe', 'tap', 'drain', 'toilet', 'geyser', 'water', 'sink', 'burst', 'plumb', 'plumber', 'plumbing', 'shower', 'bath', 'valve', 'cistern', 'sewer', 'blocked drain', 'dripping'],
+        electrical: ['power', 'plug', 'wiring', 'circuit', 'breaker', 'light', 'switch', 'outlet', 'socket', 'tripped', 'fuse', 'volt', 'electric', 'electrical', 'generator', 'sparking', 'blackout', 'db board'],
+        cleaning: ['clean', 'cleaning', 'wash', 'scrub', 'polish', 'sanitize', 'maid', 'hygiene', 'dust', 'mop', 'sweep', 'deep clean', 'carpet clean'],
+        handyman: ['fix', 'repair', 'install', 'mount', 'shelf', 'shelves', 'door', 'handle', 'hinge', 'assemble', 'hang', 'broken', 'crack', 'wall', 'ceiling', 'damp', 'tile', 'tiling', 'grout'],
+        painting: ['paint', 'painting', 'coat', 'peeling', 'primer', 'colour', 'color', 'repaint', 'varnish', 'stain', 'wallpaper', 'undercoat'],
+        landscaping: ['garden', 'grass', 'tree', 'hedge', 'lawn', 'mow', 'trim', 'plant', 'landscape', 'landscaping', 'irrigation', 'paving', 'compost'],
+        pool: ['pool', 'pump', 'filter', 'chlorine', 'green pool', 'algae', 'swim', 'jacuzzi', 'pool motor'],
+        locksmith: ['lock', 'key', 'keys', 'deadbolt', 'safe', 'security gate', 'padlock', 'locked out', 'locksmith', 'gate motor', 'burglar bars']
+    };
+
+    const URGENCY_KEYWORDS = {
+        'Emergency': ['burst', 'flooding', 'flooded', 'no power', 'dangerous', 'urgent', 'urgently', 'emergency', 'fire', 'sparking', 'electrocute', 'gas leak', 'collapsed', 'immediately', 'asap'],
+        'Within 24hrs': ['leaking', 'not working', 'broken', 'stopped', 'tripped', 'no hot water', 'blocked', 'overflowing', 'stuck', 'jammed'],
+        'Within a Week': ['need', 'needs', 'replace', 'install', 'want', 'upgrade', 'improve', 'service'],
+        'Flexible': ['planning', 'would like', 'wanting', 'thinking about', 'considering', 'eventually', 'quote', 'estimate', 'renovate', 'renovation']
+    };
+
+    const LOCATION_OBJECTS = ['kitchen', 'bathroom', 'bedroom', 'lounge', 'living room', 'garage', 'garden', 'roof', 'ceiling', 'wall', 'floor', 'gate', 'fence', 'driveway', 'pool', 'geyser', 'toilet', 'shower', 'sink', 'tap', 'door', 'window', 'balcony', 'patio', 'stoep'];
+
+    function analyzeDescription(text) {
+        const lower = text.toLowerCase();
+
+        // Detect category
+        const categoryScores = {};
+        for (const [cat, keywords] of Object.entries(CATEGORY_KEYWORDS)) {
+            let score = 0;
+            for (const kw of keywords) {
+                if (lower.includes(kw)) score++;
+            }
+            if (score > 0) categoryScores[cat] = score;
+        }
+
+        let category = null;
+        let categoryConfidence = 'low';
+        if (Object.keys(categoryScores).length > 0) {
+            const sorted = Object.entries(categoryScores).sort((a, b) => b[1] - a[1]);
+            category = sorted[0][0];
+            const topScore = sorted[0][1];
+            if (topScore >= 3) categoryConfidence = 'high';
+            else if (topScore >= 2) categoryConfidence = 'medium';
+            else categoryConfidence = 'low';
+        }
+
+        // Detect urgency
+        let urgency = null;
+        let urgencyConfidence = 'low';
+        const urgencyScores = {};
+        for (const [level, keywords] of Object.entries(URGENCY_KEYWORDS)) {
+            let score = 0;
+            for (const kw of keywords) {
+                if (lower.includes(kw)) score++;
+            }
+            if (score > 0) urgencyScores[level] = score;
+        }
+
+        if (Object.keys(urgencyScores).length > 0) {
+            const priorityOrder = ['Emergency', 'Within 24hrs', 'Within a Week', 'Flexible'];
+            for (const level of priorityOrder) {
+                if (urgencyScores[level]) {
+                    urgency = level;
+                    const score = urgencyScores[level];
+                    if (score >= 3) urgencyConfidence = 'high';
+                    else if (score >= 2) urgencyConfidence = 'medium';
+                    else urgencyConfidence = 'low';
+                    break;
+                }
+            }
+        }
+
+        // Generate title
+        const suggestedTitle = generateSuggestedTitle(text, category);
+
+        return { category, categoryConfidence, suggestedTitle, urgency, urgencyConfidence };
+    }
+
+    function generateSuggestedTitle(text, category) {
+        if (!category) return '';
+        const lower = text.toLowerCase();
+
+        // Find a location/object
+        let locationObj = '';
+        for (const obj of LOCATION_OBJECTS) {
+            if (lower.includes(obj)) {
+                locationObj = obj;
+                break;
+            }
+        }
+
+        // Find the primary problem keyword
+        let problemWord = '';
+        if (CATEGORY_KEYWORDS[category]) {
+            for (const kw of CATEGORY_KEYWORDS[category]) {
+                if (lower.includes(kw) && kw.length > 3) {
+                    problemWord = kw;
+                    break;
+                }
+            }
+        }
+
+        let title = '';
+        if (locationObj && problemWord) {
+            title = locationObj.charAt(0).toUpperCase() + locationObj.slice(1) + ' ' + problemWord;
+        } else if (problemWord) {
+            title = problemWord.charAt(0).toUpperCase() + problemWord.slice(1) + ' repair needed';
+        } else {
+            // Fallback: first sentence, trimmed
+            const firstSentence = text.split(/[.!?\n]/)[0].trim();
+            title = firstSentence.substring(0, 60);
+        }
+
+        title = title.charAt(0).toUpperCase() + title.slice(1);
+        if (title.length > 60) title = title.substring(0, 57) + '...';
+        return title;
+    }
+
+    function updateSuggestionPanel(suggestions) {
+        const panel = $('autofill-suggestions');
+        if (!suggestions || (!suggestions.category && !suggestions.urgency)) {
+            panel.style.display = 'none';
+            currentSuggestions = null;
+            return;
+        }
+
+        currentSuggestions = suggestions;
+        panel.style.display = '';
+
+        // Category
+        const catVal = $('suggest-category-value');
+        const catDot = $('suggest-category-confidence');
+        if (suggestions.category) {
+            const cat = CATEGORIES.find(c => c.id === suggestions.category);
+            catVal.textContent = cat ? cat.name : suggestions.category;
+            catDot.className = 'confidence-dot ' + suggestions.categoryConfidence;
+        } else {
+            catVal.textContent = '--';
+            catDot.className = 'confidence-dot';
+        }
+
+        // Title
+        $('suggest-title-value').textContent = suggestions.suggestedTitle || '--';
+
+        // Urgency
+        const urgVal = $('suggest-urgency-value');
+        const urgDot = $('suggest-urgency-confidence');
+        if (suggestions.urgency) {
+            urgVal.textContent = suggestions.urgency;
+            urgDot.className = 'confidence-dot ' + suggestions.urgencyConfidence;
+        } else {
+            urgVal.textContent = '--';
+            urgDot.className = 'confidence-dot';
+        }
+    }
+
+    function applySuggestion(field) {
+        if (!currentSuggestions) return;
+
+        if (field === 'category' && currentSuggestions.category) {
+            $('job-category').value = currentSuggestions.category;
+            flashField($('job-category'));
+        } else if (field === 'title' && currentSuggestions.suggestedTitle) {
+            $('job-title').value = currentSuggestions.suggestedTitle;
+            flashField($('job-title'));
+        } else if (field === 'urgency' && currentSuggestions.urgency) {
+            $('job-urgency').value = currentSuggestions.urgency;
+            flashField($('job-urgency'));
+        }
+    }
+
+    function applyAllSuggestions() {
+        if (!currentSuggestions) return;
+        if (currentSuggestions.category) {
+            $('job-category').value = currentSuggestions.category;
+            flashField($('job-category'));
+        }
+        if (currentSuggestions.suggestedTitle) {
+            $('job-title').value = currentSuggestions.suggestedTitle;
+            flashField($('job-title'));
+        }
+        if (currentSuggestions.urgency) {
+            $('job-urgency').value = currentSuggestions.urgency;
+            flashField($('job-urgency'));
+        }
+        showToast('Suggestions applied!', 'success');
+    }
+
+    function flashField(el) {
+        el.classList.remove('autofill-flash');
+        void el.offsetWidth; // Force reflow
+        el.classList.add('autofill-flash');
+        setTimeout(() => el.classList.remove('autofill-flash'), 700);
+    }
+
+    function handleQuickChipClick(chip) {
+        const desc = chip.dataset.desc;
+        if (!desc) return;
+
+        // Clear active state from all chips
+        $$('.quick-chip').forEach(c => c.classList.remove('active'));
+        chip.classList.add('active');
+
+        // Populate description
+        $('job-description').value = desc;
+        updateCharCounter();
+
+        // Trigger analysis immediately
+        const suggestions = analyzeDescription(desc);
+        updateSuggestionPanel(suggestions);
+    }
+
+    function updateCharCounter() {
+        const textarea = $('job-description');
+        const counter = $('desc-char-counter');
+        const hint = $('desc-vague-hint');
+        const len = textarea.value.length;
+        const max = 2000;
+
+        counter.textContent = len.toLocaleString() + ' / ' + max.toLocaleString();
+
+        // Color coding
+        if (len > 1800) {
+            counter.className = 'char-counter danger';
+        } else if (len > 1500) {
+            counter.className = 'char-counter warning';
+        } else {
+            counter.className = 'char-counter';
+        }
+
+        // Vague hint
+        if (len > 0 && len < 20) {
+            hint.style.display = '';
+        } else {
+            hint.style.display = 'none';
+        }
+    }
+
+    function onDescriptionInput() {
+        updateCharCounter();
+
+        // Debounced analysis
+        clearTimeout(descriptionDebounceTimer);
+        const text = $('job-description').value.trim();
+
+        if (text.length < 5) {
+            updateSuggestionPanel(null);
+            $$('.quick-chip').forEach(c => c.classList.remove('active'));
+            return;
+        }
+
+        descriptionDebounceTimer = setTimeout(() => {
+            const suggestions = analyzeDescription(text);
+            updateSuggestionPanel(suggestions);
+        }, 400);
+    }
+
+    async function openPostJobForm() {
+        // Reset form
+        $('job-post-form').reset();
+        jobPhotos = [];
+
+        // Reset photo previews
+        for (let i = 0; i < 5; i++) {
+            const preview = $('photo-preview-' + i);
+            if (preview) {
+                preview.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>';
+            }
+            const slot = preview ? preview.closest('.photo-upload-slot') : null;
+            if (slot) {
+                slot.classList.remove('has-photo');
+                const removeBtn = slot.querySelector('.photo-remove-btn');
+                if (removeBtn) removeBtn.remove();
+            }
+        }
+
+        // Populate categories dropdown
+        const catSelect = $('job-category');
+        catSelect.innerHTML = '<option value="">Select a trade</option>' +
+            CATEGORIES.map(c => '<option value="' + c.id + '">' + esc(c.name) + '</option>').join('');
+
+        // Auto-fill address from customer profile
+        $('job-use-saved-address').checked = true;
+        try {
+            const data = await Auth.apiCall('/customer/profile');
+            const addr = data.profile.address;
+            if (addr) {
+                $('job-street').value = addr.street || '';
+                $('job-suburb').value = addr.suburb || '';
+                $('job-city').value = addr.city || '';
+                $('job-province').value = addr.province || '';
+            }
+        } catch (err) {
+            // No saved address, leave blank
+        }
+
+        // Reset auto-fill elements
+        currentSuggestions = null;
+        $('autofill-suggestions').style.display = 'none';
+        $('desc-char-counter').textContent = '0 / 2,000';
+        $('desc-char-counter').className = 'char-counter';
+        $('desc-vague-hint').style.display = 'none';
+        $$('.quick-chip').forEach(c => c.classList.remove('active'));
+
+        clearErrors($('job-post-form'));
+        showView('view-post-job', 'customer-area');
+    }
+
+    function handleJobPhotoSelect(index, file) {
+        const ALLOWED = ['image/jpeg', 'image/png'];
+        const MAX_SIZE = 5 * 1024 * 1024;
+
+        if (!ALLOWED.includes(file.type)) {
+            showToast('Only JPG and PNG photos are accepted', 'error');
+            return;
+        }
+        if (file.size > MAX_SIZE) {
+            showToast('Photo exceeds 5MB limit', 'error');
+            return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            // Store in jobPhotos array
+            jobPhotos[index] = { data: e.target.result, type: file.type };
+
+            // Update preview
+            const preview = $('photo-preview-' + index);
+            const slot = preview.closest('.photo-upload-slot');
+            preview.innerHTML = '<img src="' + e.target.result + '" alt="Photo ' + (index + 1) + '">';
+            slot.classList.add('has-photo');
+
+            // Add remove button
+            let removeBtn = slot.querySelector('.photo-remove-btn');
+            if (!removeBtn) {
+                removeBtn = document.createElement('button');
+                removeBtn.type = 'button';
+                removeBtn.className = 'photo-remove-btn';
+                removeBtn.textContent = '\u00D7';
+                removeBtn.addEventListener('click', (ev) => {
+                    ev.stopPropagation();
+                    removeJobPhoto(index);
+                });
+                slot.appendChild(removeBtn);
+            }
+        };
+        reader.readAsDataURL(file);
+    }
+
+    function removeJobPhoto(index) {
+        jobPhotos[index] = null;
+        const preview = $('photo-preview-' + index);
+        const slot = preview.closest('.photo-upload-slot');
+        preview.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>';
+        slot.classList.remove('has-photo');
+        const removeBtn = slot.querySelector('.photo-remove-btn');
+        if (removeBtn) removeBtn.remove();
+        // Reset file input
+        const input = slot.querySelector('.photo-input');
+        if (input) input.value = '';
+    }
+
+    function validateJobForm() {
+        let valid = true;
+        clearErrors($('job-post-form'));
+
+        if (!$('job-category').value) {
+            $('error-job-category').textContent = 'Please select a trade category';
+            valid = false;
+        }
+
+        const title = $('job-title').value.trim();
+        if (!title) {
+            showFieldError('job-title', 'error-job-title', 'Job title is required');
+            valid = false;
+        }
+
+        const desc = $('job-description').value.trim();
+        if (!desc) {
+            showFieldError('job-description', 'error-job-description', 'Please describe the problem');
+            valid = false;
+        }
+
+        if (!$('job-urgency').value) {
+            $('error-job-urgency').textContent = 'Please select urgency level';
+            valid = false;
+        }
+
+        if (!$('job-city').value.trim()) {
+            showFieldError('job-city', 'error-job-city', 'City is required');
+            valid = false;
+        }
+
+        if (!$('job-province').value) {
+            $('error-job-province').textContent = 'Province is required';
+            valid = false;
+        }
+
+        // Validate budget range
+        const budgetMin = $('job-budget-min').value;
+        const budgetMax = $('job-budget-max').value;
+        if (budgetMin && budgetMax && parseFloat(budgetMin) > parseFloat(budgetMax)) {
+            $('error-job-budget').textContent = 'Minimum budget cannot exceed maximum';
+            valid = false;
+        }
+
+        return valid;
+    }
+
+    async function submitJob() {
+        if (!validateJobForm()) return;
+
+        const btn = $('btn-submit-job');
+        btn.disabled = true;
+        btn.textContent = 'Posting...';
+
+        try {
+            const photos = jobPhotos.filter(p => p && p.data);
+            const category = $('job-category').value;
+
+            const payload = {
+                category,
+                title: Security.sanitizeInput($('job-title').value.trim(), 150),
+                description: Security.sanitizeInput($('job-description').value.trim(), 2000),
+                urgency: $('job-urgency').value,
+                preferredDate: $('job-date').value || null,
+                location: {
+                    street: Security.sanitizeInput($('job-street').value.trim(), 200),
+                    suburb: Security.sanitizeInput($('job-suburb').value.trim(), 100),
+                    city: Security.sanitizeInput($('job-city').value.trim(), 100),
+                    province: $('job-province').value
+                },
+                photos: photos.map(p => ({ data: p.data, type: p.type })),
+                budgetMin: $('job-budget-min').value || null,
+                budgetMax: $('job-budget-max').value || null
+            };
+
+            const data = await Auth.apiCall('/jobs/create', {
+                method: 'POST',
+                body: JSON.stringify(payload)
+            });
+
+            jobFilterCategory = category;
+            showToast('Job posted successfully!', 'success');
+
+            // Show results view
+            renderJobResultsSummary(data.job);
+            loadMatchingProviders(category);
+            showView('view-job-results', 'customer-area');
+        } catch (err) {
+            if (err.field) {
+                const fieldMap = {
+                    category: 'error-job-category',
+                    title: 'error-job-title',
+                    description: 'error-job-description',
+                    urgency: 'error-job-urgency',
+                    jobCity: 'error-job-city',
+                    jobProvince: 'error-job-province',
+                    photos: 'error-job-photos',
+                    budgetMin: 'error-job-budget'
+                };
+                const errorEl = $(fieldMap[err.field]);
+                if (errorEl) {
+                    errorEl.textContent = err.message;
+                    return;
+                }
+            }
+            showToast(err.message || 'Failed to post job', 'error');
+        } finally {
+            btn.disabled = false;
+            btn.textContent = 'Post Job & Find Providers';
+        }
+    }
+
+    function renderJobResultsSummary(job) {
+        const cat = CATEGORIES.find(c => c.id === job.category);
+        const catName = cat ? cat.name : job.category;
+
+        const urgencyClass = getUrgencyClass(job.urgency);
+        const locationText = [job.location.suburb, job.location.city].filter(Boolean).join(', ');
+        const budgetText = job.budgetMin || job.budgetMax
+            ? 'R' + (job.budgetMin || 0) + ' — R' + (job.budgetMax || '∞')
+            : '';
+        const dateText = job.preferredDate
+            ? new Date(job.preferredDate).toLocaleDateString()
+            : '';
+
+        $('job-summary-card').innerHTML =
+            '<h3>' + esc(job.title) + '</h3>' +
+            '<div class="job-summary-meta">' +
+                '<span class="urgency-badge ' + urgencyClass + '">' + esc(job.urgency) + '</span>' +
+                '<span>' + esc(catName) + '</span>' +
+                (locationText ? '<span>' + esc(locationText) + '</span>' : '') +
+                (budgetText ? '<span>' + budgetText + '</span>' : '') +
+                (dateText ? '<span>' + dateText + '</span>' : '') +
+            '</div>' +
+            '<div class="job-summary-description">' + esc(job.description) + '</div>';
+
+        // Set filter location from job
+        $('filter-location').value = job.location.city || '';
+    }
+
+    function getUrgencyClass(urgency) {
+        switch (urgency) {
+            case 'Emergency': return 'urgency-badge urgency-emergency';
+            case 'Within 24hrs': return 'urgency-badge urgency-24hrs';
+            case 'Within a Week': return 'urgency-badge urgency-week';
+            case 'Flexible': return 'urgency-badge urgency-flexible';
+            default: return 'urgency-badge';
+        }
+    }
+
+    async function loadMatchingProviders(category) {
+        const resultsGrid = $('provider-results-grid');
+        resultsGrid.innerHTML = '<div class="results-empty-state"><p>Searching for providers...</p></div>';
+
+        try {
+            const params = new URLSearchParams({ category });
+
+            // Apply filter values
+            const filterLocation = $('filter-location').value.trim();
+            if (filterLocation) params.set('city', filterLocation);
+
+            const minRating = $('filter-min-rating').value;
+            if (minRating) params.set('minRating', minRating);
+
+            const maxFee = $('filter-max-fee').value;
+            if (maxFee) params.set('maxCalloutFee', maxFee);
+
+            const verifiedOnly = $('filter-verified-only').checked;
+            if (verifiedOnly) params.set('verifiedOnly', 'true');
+
+            const data = await Auth.apiCall('/providers/search?' + params.toString());
+            providerSearchResults = data.providers || [];
+
+            renderProviderSearchResults(providerSearchResults);
+        } catch (err) {
+            resultsGrid.innerHTML = '<div class="results-empty-state"><p>Failed to load providers. Please try again.</p></div>';
+        }
+    }
+
+    function renderProviderSearchResults(providers) {
+        const container = $('provider-results-grid');
+        const title = $('provider-results-title');
+
+        title.textContent = 'Matching Providers (' + providers.length + ')';
+
+        if (providers.length === 0) {
+            container.innerHTML = '<div class="results-empty-state">' +
+                '<svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>' +
+                '<p>No providers found matching your criteria.</p>' +
+                '<p style="font-size:0.85rem">Try adjusting your filters or broadening your search.</p>' +
+            '</div>';
+            return;
+        }
+
+        container.innerHTML = providers.map(p => {
+            const avatar = p.profilePicture
+                ? '<div class="provider-result-avatar"><img src="' + esc(p.profilePicture) + '" alt=""></div>'
+                : '<div class="provider-result-avatar">' + esc(getInitials(p.fullName)) + '</div>';
+
+            const stars = p.rating ? '\u2605 ' + Number(p.rating).toFixed(1) : 'New';
+            const reviewText = p.reviewCount ? '(' + p.reviewCount + ' reviews)' : '';
+            const feeText = p.calloutFee ? 'R' + Number(p.calloutFee).toFixed(0) : 'N/A';
+            const specialty = p.tradeSpecialty || p.businessName || '';
+            const responseTime = p.avgResponseTime || 'N/A';
+
+            const verifiedBadge = p.isVerified
+                ? '<span class="v-badge verified"><span class="v-badge-icon">\u2714</span> Verified</span>'
+                : '<span class="v-badge unverified"><span class="v-badge-icon">\u25CB</span> Unverified</span>';
+
+            return '<div class="provider-result-card" data-provider-id="' + esc(p.userId) + '">' +
+                '<div class="provider-result-header">' +
+                    avatar +
+                    '<div class="provider-result-info">' +
+                        '<h4>' + esc(p.fullName) + '</h4>' +
+                        (specialty ? '<div class="provider-specialty">' + esc(specialty) + '</div>' : '') +
+                    '</div>' +
+                '</div>' +
+                '<div class="provider-result-body">' +
+                    '<div class="provider-result-bio">' + esc(p.bio || '') + '</div>' +
+                '</div>' +
+                '<div class="provider-result-stats">' +
+                    '<div class="provider-result-stat"><strong>' + stars + '</strong> ' + reviewText + '</div>' +
+                    '<div class="provider-result-stat">Callout: <strong>' + feeText + '</strong></div>' +
+                    '<div class="provider-result-stat">Response: <strong>' + esc(responseTime) + '</strong></div>' +
+                '</div>' +
+                '<div class="provider-result-badges">' + verifiedBadge + '</div>' +
+                '<div class="provider-result-actions">' +
+                    '<button class="btn btn-primary btn-request-quote" data-provider-id="' + esc(p.userId) + '">Request Quote</button>' +
+                '</div>' +
+            '</div>';
+        }).join('');
+
+        // Wire up quote buttons
+        container.querySelectorAll('.btn-request-quote').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const providerId = btn.dataset.providerId;
+                const provider = providerSearchResults.find(p => p.userId === providerId);
+                if (provider) {
+                    showToast('Quote request sent to ' + provider.fullName + '!', 'success');
+                    btn.disabled = true;
+                    btn.textContent = 'Quote Requested';
+                }
+            });
+        });
+    }
+
+    function applyProviderFilters() {
+        if (jobFilterCategory) {
+            loadMatchingProviders(jobFilterCategory, null);
+        }
+    }
+
+    // ===== MY JOBS =====
+    async function loadMyJobs(filter) {
+        const container = $('my-jobs-list');
+        container.innerHTML = '<div class="results-empty-state"><p>Loading jobs...</p></div>';
+
+        // Update tab states
+        $$('.jobs-tab').forEach(tab => {
+            tab.classList.toggle('active', tab.dataset.jfilter === (filter || 'all'));
+        });
+
+        try {
+            const params = filter && filter !== 'all' ? '?status=' + encodeURIComponent(filter) : '';
+            const data = await Auth.apiCall('/jobs/my-jobs' + params);
+            renderMyJobs(data.jobs || []);
+        } catch (err) {
+            container.innerHTML = '<div class="results-empty-state"><p>Failed to load jobs.</p></div>';
+        }
+    }
+
+    function renderMyJobs(jobs) {
+        const container = $('my-jobs-list');
+
+        if (jobs.length === 0) {
+            container.innerHTML = '<div class="results-empty-state">' +
+                '<svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">' +
+                '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>' +
+                '<polyline points="14 2 14 8 20 8"/></svg>' +
+                '<p>No jobs found.</p>' +
+                '<button class="btn btn-primary btn-sm" id="btn-post-first-job">Post Your First Job</button>' +
+            '</div>';
+            const firstJobBtn = $('btn-post-first-job');
+            if (firstJobBtn) firstJobBtn.addEventListener('click', openPostJobForm);
+            return;
+        }
+
+        container.innerHTML = jobs.map(job => {
+            const cat = CATEGORIES.find(c => c.id === job.category);
+            const catName = cat ? cat.name : job.category;
+            const urgencyClass = getUrgencyClass(job.urgency);
+            const statusCls = statusClass(job.status);
+            const locationText = [job.location.suburb, job.location.city].filter(Boolean).join(', ');
+            const date = new Date(job.createdAt).toLocaleDateString();
+            const budgetText = job.budgetMin || job.budgetMax
+                ? 'R' + (job.budgetMin || 0) + ' — R' + (job.budgetMax || '\u221E')
+                : '';
+
+            const qCount = job.quoteCount || 0;
+            const qBadgeClass = qCount > 0 ? '' : ' empty';
+
+            return '<div class="job-card clickable" data-job-id="' + job._id + '">' +
+                '<div class="job-card-header">' +
+                    '<h4 class="job-card-title">' + esc(job.title) + '</h4>' +
+                    '<div style="display:flex;gap:6px;align-items:center">' +
+                        '<span class="quote-count-badge' + qBadgeClass + '">' + qCount + ' quote' + (qCount !== 1 ? 's' : '') + '</span>' +
+                        '<span class="status-badge ' + statusCls + '">' + esc(job.status) + '</span>' +
+                    '</div>' +
+                '</div>' +
+                '<div class="job-card-meta">' +
+                    '<span class="' + urgencyClass + '">' + esc(job.urgency) + '</span>' +
+                    '<span>' + esc(catName) + '</span>' +
+                    (locationText ? '<span>' + esc(locationText) + '</span>' : '') +
+                    '<span>' + esc(date) + '</span>' +
+                    (budgetText ? '<span>' + budgetText + '</span>' : '') +
+                    (job.photoCount ? '<span>' + job.photoCount + ' photo' + (job.photoCount > 1 ? 's' : '') + '</span>' : '') +
+                '</div>' +
+                '<div class="job-card-description">' + esc(job.description) + '</div>' +
+                (job.status === 'Awaiting Payment' ?
+                    '<div class="job-card-actions">' +
+                        '<button class="btn btn-primary btn-sm btn-complete-payment" data-job-id="' + job._id + '">Complete Payment</button>' +
+                    '</div>' : '') +
+            '</div>';
+        }).join('');
+
+        // Complete Payment buttons
+        container.querySelectorAll('.btn-complete-payment').forEach(function (btn) {
+            btn.addEventListener('click', function (e) {
+                e.stopPropagation();
+                openPaymentForJob(btn.dataset.jobId);
+            });
+        });
+
+        // Make job cards clickable to view quotes
+        container.querySelectorAll('.job-card.clickable').forEach(card => {
+            card.addEventListener('click', () => {
+                const jobId = card.dataset.jobId;
+                if (jobId) openJobQuotes(jobId);
+            });
+        });
+    }
+
+    // ===== QUOTE SUBMISSION SYSTEM =====
+    let currentQuoteJobId = null;
+    let myQuotesList = [];
+    let jobQuotesList = [];
+
+    // ===== PAYMENT SYSTEM =====
+    let currentPaymentQuoteId = null;
+    let currentPaymentData = null;
+
+    // --- Provider: Browse Available Jobs ---
+    async function openAvailableJobs(locationFilter) {
+        showView('view-available-jobs', 'provider-area');
+        const container = $('available-jobs-list');
+        container.innerHTML = '<div class="results-empty-state"><p>Loading available jobs...</p></div>';
+
+        try {
+            let params = '';
+            if (locationFilter) {
+                params = '?location=' + encodeURIComponent(locationFilter);
+            }
+            const data = await Auth.apiCall('/quotes/available-jobs' + params);
+            renderAvailableJobs(data.jobs || []);
+        } catch (err) {
+            if (err.status === 403) {
+                container.innerHTML = '<div class="results-empty-state">' +
+                    '<p>ID verification required to browse and quote on jobs.</p>' +
+                    '<button class="btn btn-primary btn-sm" id="btn-go-verify-from-jobs">Complete Verification</button></div>';
+                const goBtn = $('btn-go-verify-from-jobs');
+                if (goBtn) goBtn.addEventListener('click', () => openVerificationForm());
+            } else {
+                container.innerHTML = '<div class="results-empty-state"><p>Failed to load available jobs.</p></div>';
+            }
+        }
+    }
+
+    function renderAvailableJobs(jobs) {
+        const container = $('available-jobs-list');
+
+        if (jobs.length === 0) {
+            container.innerHTML = '<div class="empty-state">' +
+                '<div class="empty-icon">📋</div>' +
+                '<h3>No Available Jobs</h3>' +
+                '<p>No open jobs match your trade categories right now. Check back later!</p>' +
+            '</div>';
+            return;
+        }
+
+        container.innerHTML = jobs.map(job => {
+            const cat = CATEGORIES.find(c => c.id === job.category);
+            const catName = cat ? cat.name : job.category;
+            const urgencyClass = getUrgencyClass(job.urgency);
+            const locationText = [job.location.suburb, job.location.city].filter(Boolean).join(', ');
+            const date = formatDate(job.createdAt);
+            const budgetText = job.budgetMin || job.budgetMax
+                ? 'R' + (job.budgetMin || 0) + ' — R' + (job.budgetMax || '\u221E')
+                : 'No budget set';
+
+            return '<div class="available-job-card" data-job-id="' + job._id + '">' +
+                '<div class="available-job-card-header">' +
+                    '<h4>' + esc(job.title) + '</h4>' +
+                    '<span class="urgency-badge ' + urgencyClass + '">' + esc(job.urgency) + '</span>' +
+                '</div>' +
+                '<div class="job-card-meta">' +
+                    '<span>' + esc(catName) + '</span>' +
+                    (locationText ? '<span>' + esc(locationText) + '</span>' : '') +
+                    '<span>' + esc(date) + '</span>' +
+                    '<span>' + budgetText + '</span>' +
+                    (job.photoCount ? '<span>' + job.photoCount + ' photo' + (job.photoCount > 1 ? 's' : '') + '</span>' : '') +
+                '</div>' +
+                '<div class="job-card-description">' + esc(job.description) + '</div>' +
+                '<div class="job-card-footer">' +
+                    '<span class="quote-count-info">' + job.quoteCount + ' quote' + (job.quoteCount !== 1 ? 's' : '') + ' submitted</span>' +
+                    '<button class="btn btn-primary btn-sm btn-submit-quote-for" data-job-id="' + job._id + '">Submit Quote</button>' +
+                '</div>' +
+            '</div>';
+        }).join('');
+
+        // Wire up quote buttons
+        container.querySelectorAll('.btn-submit-quote-for').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                openSubmitQuoteForm(btn.dataset.jobId);
+            });
+        });
+    }
+
+    // --- Provider: Submit Quote Form ---
+    async function openSubmitQuoteForm(jobId) {
+        showView('view-submit-quote', 'provider-area');
+        currentQuoteJobId = jobId;
+
+        // Reset form
+        $('form-submit-quote').reset();
+        $('quoteMaterialsCost').value = '0';
+        $('quoteTotalDisplay').textContent = 'R 0.00';
+
+        // Set default expiry to 7 days from now
+        const expiry = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+        $('quoteExpiresAt').value = expiry.toISOString().split('T')[0];
+
+        // Set min date for available date
+        const today = new Date().toISOString().split('T')[0];
+        $('quoteAvailableDate').min = today;
+        $('quoteExpiresAt').min = today;
+
+        // Load job details for summary
+        const summaryContainer = $('quote-job-summary');
+        summaryContainer.innerHTML = '<p>Loading job details...</p>';
+
+        try {
+            const data = await Auth.apiCall('/jobs/' + jobId);
+            renderQuoteJobSummary(data.job);
+        } catch (err) {
+            summaryContainer.innerHTML = '<p>Failed to load job details.</p>';
+        }
+    }
+
+    function renderQuoteJobSummary(job) {
+        const container = $('quote-job-summary');
+        const cat = CATEGORIES.find(c => c.id === job.category);
+        const catName = cat ? cat.name : job.category;
+        const urgencyClass = getUrgencyClass(job.urgency);
+        const locationText = [job.location.suburb, job.location.city, job.location.province].filter(Boolean).join(', ');
+        const budgetText = job.budgetMin || job.budgetMax
+            ? 'R' + (job.budgetMin || 0) + ' — R' + (job.budgetMax || '\u221E')
+            : 'No budget set';
+
+        container.innerHTML =
+            '<h3>' + esc(job.title) + '</h3>' +
+            '<div class="job-card-meta">' +
+                '<span class="urgency-badge ' + urgencyClass + '">' + esc(job.urgency) + '</span>' +
+                '<span>' + esc(catName) + '</span>' +
+                (locationText ? '<span>' + esc(locationText) + '</span>' : '') +
+                '<span>' + budgetText + '</span>' +
+            '</div>' +
+            '<p class="job-card-description">' + esc(job.description) + '</p>';
+    }
+
+    function autoCalcQuoteTotal() {
+        const callout = parseFloat($('quoteCalloutFee').value) || 0;
+        const labour = parseFloat($('quoteLabourCost').value) || 0;
+        const materials = parseFloat($('quoteMaterialsCost').value) || 0;
+        const total = callout + labour + materials;
+        $('quoteTotalDisplay').textContent = 'R ' + total.toFixed(2);
+    }
+
+    function validateQuoteForm() {
+        clearErrors($('form-submit-quote'));
+        let valid = true;
+
+        const callout = parseFloat($('quoteCalloutFee').value);
+        if (isNaN(callout) || callout < 0) {
+            showFieldError('quoteCalloutFee', 'quoteCalloutFee-error', 'Valid callout fee is required');
+            valid = false;
+        }
+
+        const labour = parseFloat($('quoteLabourCost').value);
+        if (isNaN(labour) || labour < 0) {
+            showFieldError('quoteLabourCost', 'quoteLabourCost-error', 'Valid labour cost is required');
+            valid = false;
+        }
+
+        const materials = parseFloat($('quoteMaterialsCost').value);
+        if (isNaN(materials) || materials < 0) {
+            showFieldError('quoteMaterialsCost', 'quoteMaterialsCost-error', 'Materials cost cannot be negative');
+            valid = false;
+        }
+
+        if (!$('quoteEstimatedDuration').value.trim()) {
+            showFieldError('quoteEstimatedDuration', 'quoteEstimatedDuration-error', 'Estimated duration is required');
+            valid = false;
+        }
+
+        if (!$('quoteAvailableDate').value) {
+            showFieldError('quoteAvailableDate', 'quoteAvailableDate-error', 'Available date is required');
+            valid = false;
+        }
+
+        return valid;
+    }
+
+    async function submitQuote() {
+        if (!validateQuoteForm()) return;
+        if (!currentQuoteJobId) return;
+
+        const btn = $('btn-submit-quote');
+        btn.disabled = true;
+        btn.textContent = 'Submitting...';
+
+        try {
+            await Auth.apiCall('/quotes/submit', {
+                method: 'POST',
+                body: JSON.stringify({
+                    jobId: currentQuoteJobId,
+                    calloutFee: parseFloat($('quoteCalloutFee').value),
+                    labourCost: parseFloat($('quoteLabourCost').value),
+                    materialsCost: parseFloat($('quoteMaterialsCost').value) || 0,
+                    estimatedDuration: $('quoteEstimatedDuration').value.trim(),
+                    availableDate: $('quoteAvailableDate').value,
+                    notes: $('quoteNotes').value.trim(),
+                    expiresAt: $('quoteExpiresAt').value || null
+                })
+            });
+
+            showToast('Quote submitted successfully!', 'success');
+            openMyQuotes('all');
+        } catch (err) {
+            if (err.field) {
+                showFieldError(err.field, err.field + '-error', err.message);
+            } else {
+                showToast(err.message || 'Failed to submit quote', 'error');
+            }
+        } finally {
+            btn.disabled = false;
+            btn.textContent = 'Submit Quote';
+        }
+    }
+
+    // --- Provider: My Quotes ---
+    async function openMyQuotes(filter) {
+        showView('view-my-quotes', 'provider-area');
+        const container = $('my-quotes-list');
+        container.innerHTML = '<div class="results-empty-state"><p>Loading quotes...</p></div>';
+
+        // Update tab states
+        $$('.quotes-tab').forEach(tab => {
+            tab.classList.toggle('active', tab.dataset.qfilter === (filter || 'all'));
+        });
+
+        try {
+            const params = filter && filter !== 'all' ? '?status=' + encodeURIComponent(filter) : '';
+            const data = await Auth.apiCall('/quotes/my-quotes' + params);
+            myQuotesList = data.quotes || [];
+            renderMyQuotes(myQuotesList);
+        } catch (err) {
+            container.innerHTML = '<div class="results-empty-state"><p>Failed to load quotes.</p></div>';
+        }
+    }
+
+    function renderMyQuotes(quotes) {
+        const container = $('my-quotes-list');
+
+        if (quotes.length === 0) {
+            container.innerHTML = '<div class="empty-state">' +
+                '<div class="empty-icon">📝</div>' +
+                '<h3>No Quotes</h3>' +
+                '<p>You haven\'t submitted any quotes yet. Browse available jobs to get started!</p>' +
+                '<button class="btn btn-primary btn-sm" id="btn-browse-from-quotes">Browse Jobs</button>' +
+            '</div>';
+            const browseBtn = $('btn-browse-from-quotes');
+            if (browseBtn) browseBtn.addEventListener('click', () => openAvailableJobs());
+            return;
+        }
+
+        container.innerHTML = quotes.map(q => {
+            const statusCls = statusClass(q.status);
+            const date = formatDate(q.createdAt);
+            const locationText = q.jobLocation ? [q.jobLocation.suburb, q.jobLocation.city].filter(Boolean).join(', ') : '';
+            const isPending = q.status === 'Pending';
+
+            return '<div class="quote-card">' +
+                '<div class="quote-card-header">' +
+                    '<h4>' + esc(q.jobTitle) + '</h4>' +
+                    '<span class="status-badge ' + statusCls + '">' + esc(q.status) + '</span>' +
+                '</div>' +
+                '<div class="quote-meta">' +
+                    '<span class="quote-meta-item">' + esc(q.jobCategory) + '</span>' +
+                    (locationText ? '<span class="quote-meta-item">' + esc(locationText) + '</span>' : '') +
+                    '<span class="quote-meta-item">Submitted ' + esc(date) + '</span>' +
+                    (q.jobUrgency ? '<span class="quote-meta-item urgency-badge ' + getUrgencyClass(q.jobUrgency) + '">' + esc(q.jobUrgency) + '</span>' : '') +
+                '</div>' +
+                '<table class="quote-pricing-table">' +
+                    '<tr><td>Callout Fee</td><td>R ' + q.calloutFee.toFixed(2) + '</td></tr>' +
+                    '<tr><td>Labour</td><td>R ' + q.labourCost.toFixed(2) + '</td></tr>' +
+                    '<tr><td>Materials</td><td>R ' + q.materialsCost.toFixed(2) + '</td></tr>' +
+                    '<tr class="quote-total-row"><td>Total</td><td>R ' + q.totalAmount.toFixed(2) + '</td></tr>' +
+                '</table>' +
+                '<div class="quote-meta">' +
+                    '<span class="quote-meta-item">Duration: ' + esc(q.estimatedDuration) + '</span>' +
+                    '<span class="quote-meta-item">Available: ' + formatDate(q.availableDate) + '</span>' +
+                    '<span class="quote-meta-item">Expires: ' + formatDate(q.expiresAt) + '</span>' +
+                '</div>' +
+                (q.notes ? '<div class="quote-notes">"' + esc(q.notes) + '"</div>' : '') +
+                (isPending ? '<div class="quote-actions">' +
+                    '<button class="btn btn-outline btn-sm btn-edit-quote" data-quote-id="' + q._id + '">Edit</button>' +
+                    '<button class="btn btn-danger btn-sm btn-withdraw-quote" data-quote-id="' + q._id + '">Withdraw</button>' +
+                '</div>' : '') +
+            '</div>';
+        }).join('');
+
+        // Wire up actions
+        container.querySelectorAll('.btn-withdraw-quote').forEach(btn => {
+            btn.addEventListener('click', () => withdrawQuote(btn.dataset.quoteId));
+        });
+        container.querySelectorAll('.btn-edit-quote').forEach(btn => {
+            btn.addEventListener('click', () => openEditQuote(btn.dataset.quoteId));
+        });
+    }
+
+    async function withdrawQuote(quoteId) {
+        showConfirm('Withdraw Quote', 'Are you sure you want to withdraw this quote? This cannot be undone.', async () => {
+            try {
+                await Auth.apiCall('/quotes/' + quoteId + '/withdraw', { method: 'PUT' });
+                showToast('Quote withdrawn', 'success');
+                openMyQuotes($$('.quotes-tab.active')[0]?.dataset.qfilter || 'all');
+            } catch (err) {
+                showToast(err.message || 'Failed to withdraw quote', 'error');
+            }
+        });
+    }
+
+    function openEditQuote(quoteId) {
+        const quote = myQuotesList.find(q => q._id === quoteId);
+        if (!quote) return;
+
+        // Navigate to submit quote form, pre-fill with existing data
+        showView('view-submit-quote', 'provider-area');
+        currentQuoteJobId = quote.jobId;
+
+        // Render job summary
+        const summaryContainer = $('quote-job-summary');
+        summaryContainer.innerHTML =
+            '<h3>' + esc(quote.jobTitle) + '</h3>' +
+            '<div class="job-card-meta">' +
+                '<span>' + esc(quote.jobCategory) + '</span>' +
+                (quote.jobLocation && quote.jobLocation.city ? '<span>' + esc(quote.jobLocation.city) + '</span>' : '') +
+            '</div>';
+
+        // Fill form with existing values
+        $('quoteCalloutFee').value = quote.calloutFee;
+        $('quoteLabourCost').value = quote.labourCost;
+        $('quoteMaterialsCost').value = quote.materialsCost;
+        $('quoteEstimatedDuration').value = quote.estimatedDuration;
+        $('quoteAvailableDate').value = quote.availableDate ? new Date(quote.availableDate).toISOString().split('T')[0] : '';
+        $('quoteExpiresAt').value = quote.expiresAt ? new Date(quote.expiresAt).toISOString().split('T')[0] : '';
+        $('quoteNotes').value = quote.notes || '';
+        autoCalcQuoteTotal();
+
+        // Change submit button to update
+        const btn = $('btn-submit-quote');
+        btn.textContent = 'Update Quote';
+        btn.dataset.editQuoteId = quoteId;
+    }
+
+    async function submitEditQuote(quoteId) {
+        if (!validateQuoteForm()) return;
+
+        const btn = $('btn-submit-quote');
+        btn.disabled = true;
+        btn.textContent = 'Updating...';
+
+        try {
+            await Auth.apiCall('/quotes/' + quoteId + '/edit', {
+                method: 'PUT',
+                body: JSON.stringify({
+                    calloutFee: parseFloat($('quoteCalloutFee').value),
+                    labourCost: parseFloat($('quoteLabourCost').value),
+                    materialsCost: parseFloat($('quoteMaterialsCost').value) || 0,
+                    estimatedDuration: $('quoteEstimatedDuration').value.trim(),
+                    availableDate: $('quoteAvailableDate').value,
+                    notes: $('quoteNotes').value.trim(),
+                    expiresAt: $('quoteExpiresAt').value || null
+                })
+            });
+
+            showToast('Quote updated successfully!', 'success');
+            openMyQuotes('Pending');
+        } catch (err) {
+            showToast(err.message || 'Failed to update quote', 'error');
+        } finally {
+            btn.disabled = false;
+            btn.textContent = 'Update Quote';
+        }
+    }
+
+    // --- Customer: View Quotes for a Job ---
+    async function openJobQuotes(jobId) {
+        showView('view-job-quotes', 'customer-area');
+        const container = $('job-quotes-list');
+        container.innerHTML = '<div class="results-empty-state"><p>Loading quotes...</p></div>';
+        $('quotes-job-summary').innerHTML = '';
+        $('quotes-count-title').textContent = 'Loading...';
+
+        try {
+            const data = await Auth.apiCall('/quotes/job/' + jobId);
+            jobQuotesList = data.quotes || [];
+            currentQuoteJobId = jobId;
+
+            // Render job summary
+            if (data.job) {
+                renderCustomerQuoteJobSummary(data.job);
+            }
+
+            $('quotes-count-title').textContent = jobQuotesList.length + ' Quote' + (jobQuotesList.length !== 1 ? 's' : '') + ' Received';
+            renderJobQuotes(jobQuotesList);
+        } catch (err) {
+            container.innerHTML = '<div class="results-empty-state"><p>Failed to load quotes.</p></div>';
+            $('quotes-count-title').textContent = 'Error';
+        }
+    }
+
+    function renderCustomerQuoteJobSummary(job) {
+        const container = $('quotes-job-summary');
+        const cat = CATEGORIES.find(c => c.id === job.category);
+        const catName = cat ? cat.name : job.category;
+        const urgencyClass = getUrgencyClass(job.urgency);
+        const locationText = [job.location.suburb, job.location.city].filter(Boolean).join(', ');
+        const statusCls = statusClass(job.status);
+
+        container.innerHTML =
+            '<div class="job-card-header">' +
+                '<h3>' + esc(job.title) + '</h3>' +
+                '<span class="status-badge ' + statusCls + '">' + esc(job.status) + '</span>' +
+            '</div>' +
+            '<div class="job-card-meta">' +
+                '<span class="urgency-badge ' + urgencyClass + '">' + esc(job.urgency) + '</span>' +
+                '<span>' + esc(catName) + '</span>' +
+                (locationText ? '<span>' + esc(locationText) + '</span>' : '') +
+            '</div>';
+    }
+
+    function renderJobQuotes(quotes) {
+        const container = $('job-quotes-list');
+
+        if (quotes.length === 0) {
+            container.innerHTML = '<div class="empty-state">' +
+                '<div class="empty-icon">📬</div>' +
+                '<h3>No Quotes Yet</h3>' +
+                '<p>Providers haven\'t submitted quotes for this job yet. Check back soon!</p>' +
+            '</div>';
+            return;
+        }
+
+        container.innerHTML = quotes.map(q => {
+            const statusCls = statusClass(q.status);
+            const isPending = q.status === 'Pending';
+            const avatarContent = q.profilePicture
+                ? '<img src="' + q.profilePicture + '" alt="' + esc(q.providerName) + '">'
+                : getInitials(q.providerName || 'P');
+
+            return '<div class="quote-card">' +
+                '<div class="quote-provider-info">' +
+                    '<div class="quote-provider-avatar">' + avatarContent + '</div>' +
+                    '<div class="quote-provider-details">' +
+                        '<div class="quote-provider-name">' + esc(q.providerName) +
+                            (q.businessName ? ' <span style="color:var(--text-muted)">(' + esc(q.businessName) + ')</span>' : '') +
+                        '</div>' +
+                        '<div class="quote-provider-specialty">' + esc(q.tradeSpecialty || '') + '</div>' +
+                        '<div class="quote-provider-rating">' +
+                            renderStars(q.rating || 0) + ' (' + (q.reviewCount || 0) + ' reviews)' +
+                        '</div>' +
+                    '</div>' +
+                    '<div>' +
+                        (q.isVerified ? '<span class="v-badge verified"><span class="v-badge-icon">✔</span> Verified</span>' : '') +
+                        '<span class="status-badge ' + statusCls + '">' + esc(q.status) + '</span>' +
+                    '</div>' +
+                '</div>' +
+                '<table class="quote-pricing-table">' +
+                    '<tr><td>Callout Fee</td><td>R ' + q.calloutFee.toFixed(2) + '</td></tr>' +
+                    '<tr><td>Labour</td><td>R ' + q.labourCost.toFixed(2) + '</td></tr>' +
+                    '<tr><td>Materials</td><td>R ' + q.materialsCost.toFixed(2) + '</td></tr>' +
+                    '<tr class="quote-total-row"><td>Total</td><td>R ' + q.totalAmount.toFixed(2) + '</td></tr>' +
+                '</table>' +
+                '<div class="quote-meta">' +
+                    '<span class="quote-meta-item">Duration: ' + esc(q.estimatedDuration) + '</span>' +
+                    '<span class="quote-meta-item">Available: ' + formatDate(q.availableDate) + '</span>' +
+                    '<span class="quote-meta-item">Valid until: ' + formatDate(q.expiresAt) + '</span>' +
+                '</div>' +
+                (q.notes ? '<div class="quote-notes">"' + esc(q.notes) + '"</div>' : '') +
+                (isPending ? '<div class="quote-actions">' +
+                    '<button class="btn btn-success btn-sm btn-accept-quote" data-quote-id="' + q._id + '">Accept Quote</button>' +
+                    '<button class="btn btn-danger btn-sm btn-decline-quote" data-quote-id="' + q._id + '">Decline</button>' +
+                '</div>' : '') +
+            '</div>';
+        }).join('');
+
+        // Wire up accept/decline buttons
+        container.querySelectorAll('.btn-accept-quote').forEach(btn => {
+            btn.addEventListener('click', () => acceptQuote(btn.dataset.quoteId));
+        });
+        container.querySelectorAll('.btn-decline-quote').forEach(btn => {
+            btn.addEventListener('click', () => declineQuote(btn.dataset.quoteId));
+        });
+    }
+
+    async function acceptQuote(quoteId) {
+        const otherPending = jobQuotesList.filter(q => q._id !== quoteId && q.status === 'Pending').length;
+        const msg = otherPending > 0
+            ? 'Accepting this quote will decline ' + otherPending + ' other pending quote' + (otherPending > 1 ? 's' : '') + '. You will then be taken to payment. Continue?'
+            : 'Accept this quote? You will be taken to a secure payment page to confirm the booking.';
+
+        showConfirm('Accept Quote', msg, async () => {
+            try {
+                await Auth.apiCall('/quotes/' + quoteId + '/accept', { method: 'PUT' });
+                currentPaymentQuoteId = quoteId;
+                showToast('Quote accepted! Please complete payment to confirm.', 'success');
+                await openPaymentView(quoteId);
+            } catch (err) {
+                showToast(err.message || 'Failed to accept quote', 'error');
+            }
+        });
+    }
+
+    async function declineQuote(quoteId) {
+        showConfirm('Decline Quote', 'Are you sure you want to decline this quote?', async () => {
+            try {
+                await Auth.apiCall('/quotes/' + quoteId + '/decline', { method: 'PUT' });
+                showToast('Quote declined', 'success');
+                openJobQuotes(currentQuoteJobId);
+            } catch (err) {
+                showToast(err.message || 'Failed to decline quote', 'error');
+            }
+        });
+    }
+
+    // ===== PAYMENT FUNCTIONS =====
+
+    async function openPaymentView(quoteId) {
+        try {
+            const data = await Auth.apiCall('/payments/initialize', {
+                method: 'POST',
+                body: JSON.stringify({ quoteId })
+            });
+            currentPaymentData = data;
+            renderPaymentSummary(data);
+            showView('view-payment', 'customer-area');
+        } catch (err) {
+            showToast(err.message || 'Failed to initialize payment', 'error');
+        }
+    }
+
+    function renderPaymentSummary(data) {
+        const fmt = function (n) { return 'R ' + Number(n).toFixed(2); };
+        const b = data.breakdown;
+
+        const card = $('payment-summary-card');
+        card.innerHTML =
+            '<div class="payment-job-title">' +
+                '<h3>' + esc(data.job.title) + '</h3>' +
+                '<p class="text-muted">Provider: ' + esc(data.job.providerName) + '</p>' +
+            '</div>' +
+            '<div class="payment-line-items">' +
+                '<div class="payment-line">' +
+                    '<span>Callout Fee</span>' +
+                    '<span>' + fmt(b.calloutFee) + '</span>' +
+                '</div>' +
+                '<div class="payment-line">' +
+                    '<span>Labour Cost</span>' +
+                    '<span>' + fmt(b.labourCost) + '</span>' +
+                '</div>' +
+                (b.materialsCost > 0 ?
+                '<div class="payment-line">' +
+                    '<span>Materials</span>' +
+                    '<span>' + fmt(b.materialsCost) + '</span>' +
+                '</div>' : '') +
+                '<div class="payment-line payment-subtotal">' +
+                    '<span>Subtotal</span>' +
+                    '<span>' + fmt(b.subtotal) + '</span>' +
+                '</div>' +
+                '<div class="payment-line payment-commission">' +
+                    '<span>Platform Fee (' + Math.round(b.commissionRate * 100) + '%)</span>' +
+                    '<span>' + fmt(b.commissionAmount) + '</span>' +
+                '</div>' +
+                '<div class="payment-line payment-total">' +
+                    '<span>Total (ZAR)</span>' +
+                    '<span>' + fmt(b.total) + '</span>' +
+                '</div>' +
+            '</div>' +
+            '<p class="payment-escrow-notice">' +
+                'Payment is held securely in escrow and released to the provider only after the job is completed.' +
+            '</p>';
+
+        const actions = $('payment-actions');
+        actions.innerHTML =
+            '<button class="btn btn-primary btn-lg btn-full" id="btn-pay-now">' +
+                'Pay ' + fmt(b.total) + ' Securely' +
+            '</button>' +
+            '<button class="btn btn-outline btn-full" id="btn-cancel-payment">' +
+                'Cancel' +
+            '</button>';
+
+        $('btn-pay-now').addEventListener('click', launchPaystackPopup);
+        $('btn-cancel-payment').addEventListener('click', function () {
+            showView('view-my-jobs', 'customer-area');
+            loadMyJobs('all');
+        });
+    }
+
+    function launchPaystackPopup() {
+        if (!currentPaymentData) return;
+
+        var handler = PaystackPop.setup({
+            key: currentPaymentData.publicKey,
+            email: authUser.email,
+            amount: currentPaymentData.amountInKobo,
+            currency: 'ZAR',
+            ref: currentPaymentData.reference,
+            onClose: function () {
+                showToast('Payment cancelled. You can retry from My Jobs.', 'warning');
+            },
+            callback: function (response) {
+                handlePaystackSuccess(response.reference);
+            }
+        });
+        handler.openIframe();
+    }
+
+    async function handlePaystackSuccess(reference) {
+        try {
+            showToast('Verifying payment...', 'info');
+            const result = await Auth.apiCall('/payments/verify/' + encodeURIComponent(reference));
+
+            if (result.status === 'successful') {
+                showToast('Payment successful! Your job is confirmed.', 'success');
+                currentPaymentData = null;
+                currentPaymentQuoteId = null;
+                showView('view-my-jobs', 'customer-area');
+                loadMyJobs('all');
+            } else {
+                showToast('Payment could not be verified: ' + (result.message || 'Please contact support.'), 'error');
+                renderPaymentRetry();
+            }
+        } catch (err) {
+            showToast('Verification failed. Your payment may still have been processed — check My Jobs.', 'warning');
+            renderPaymentRetry();
+        }
+    }
+
+    function renderPaymentRetry() {
+        var btn = $('btn-pay-now');
+        if (btn) {
+            btn.textContent = 'Retry Payment';
+            btn.disabled = false;
+        }
+    }
+
+    async function openPaymentForJob(jobId) {
+        try {
+            // Find the accepted quote for this job
+            const data = await Auth.apiCall('/quotes/job/' + jobId);
+            if (!data.quotes || data.quotes.length === 0) {
+                showToast('No quotes found for this job', 'error');
+                return;
+            }
+            const acceptedQuote = data.quotes.find(function (q) { return q.status === 'Accepted'; });
+            if (!acceptedQuote) {
+                showToast('No accepted quote found', 'error');
+                return;
+            }
+            currentPaymentQuoteId = acceptedQuote._id;
+            await openPaymentView(acceptedQuote._id);
+        } catch (err) {
+            showToast(err.message || 'Failed to load payment', 'error');
+        }
+    }
+
     // ===== MESSAGE SCANNER =====
     // Scans messages for off-platform payment or contact attempts
     const MessageScanner = {
@@ -363,27 +3049,78 @@
     }
 
     function switchMode(mode) {
+        // If authenticated, only allow the user's registered type
+        if (authUser && mode !== authUser.userType) {
+            showToast('Your account is registered as a ' + authUser.userType, 'warning');
+            return;
+        }
+
+        // Admin routing handled in onAuthSuccess
+        if (mode === 'admin') return;
+
         currentMode = mode;
         $$('.nav-tab').forEach(t => t.classList.toggle('active', t.dataset.mode === mode));
         $('customer-area').classList.toggle('hidden', mode !== 'customer');
         $('provider-area').classList.toggle('hidden', mode !== 'provider');
+        $('admin-area').classList.add('hidden');
 
-        // Show/hide FAB
+        // Show/hide FABs
         const fab = $('fab-my-requests');
         if (fab) fab.style.display = mode === 'customer' ? 'flex' : 'none';
+        const fabProfile = $('fab-profile');
+        if (fabProfile) fabProfile.style.display = mode === 'customer' ? 'flex' : 'none';
+        const fabPostJob = $('fab-post-job');
+        if (fabPostJob) fabPostJob.style.display = mode === 'customer' ? 'flex' : 'none';
+        const fabMyJobs = $('fab-my-jobs');
+        if (fabMyJobs) fabMyJobs.style.display = mode === 'customer' ? 'flex' : 'none';
 
         if (mode === 'customer') {
             showView('view-categories', 'customer-area');
             renderCategories();
         } else {
-            const mp = getMyProvider();
-            if (mp) {
-                showView('view-provider-dashboard', 'provider-area');
-                renderProviderDashboard();
-            } else {
-                showView('view-provider-setup', 'provider-area');
-                renderProviderSetupCategories();
-            }
+            // Try to load profile from API first, fall back to localStorage
+            loadProviderProfile().then(profile => {
+                if (profile && profile.fullName) {
+                    // Sync API data to localStorage for local rendering
+                    const localProvider = {
+                        id: authUser ? authUser.id : generateId(),
+                        name: profile.fullName,
+                        email: profile.email || (authUser ? authUser.email : ''),
+                        phone: profile.phone,
+                        categories: profile.categories || [],
+                        rate: profile.calloutFee || 0,
+                        bio: profile.bio || '',
+                        rating: profile.rating || 0,
+                        reviewCount: profile.reviewCount || 0,
+                        available: profile.available !== false,
+                        businessName: profile.businessName || '',
+                        tradeSpecialty: profile.tradeSpecialty || '',
+                        yearsExperience: profile.yearsExperience || 0,
+                        profilePicture: profile.profilePicture || '',
+                        certifications: profile.certifications || [],
+                        avgResponseTime: profile.avgResponseTime || 'N/A',
+                        serviceAreas: profile.serviceAreas || []
+                    };
+                    setMyProvider(localProvider);
+                    showView('view-provider-dashboard', 'provider-area');
+                    renderProviderDashboard();
+                    // Load verification status badge
+                    loadVerificationStatus().then(v => {
+                        if (v) renderVerificationBadgeInDashboard(v.status);
+                    });
+                } else {
+                    const mp = getMyProvider();
+                    if (mp && mp.name) {
+                        showView('view-provider-dashboard', 'provider-area');
+                        renderProviderDashboard();
+                        loadVerificationStatus().then(v => {
+                            if (v) renderVerificationBadgeInDashboard(v.status);
+                        });
+                    } else {
+                        openProviderSetup(false);
+                    }
+                }
+            });
         }
     }
 
@@ -986,7 +3723,6 @@
         grid.querySelectorAll('.checkbox-item').forEach(item => {
             item.addEventListener('click', () => {
                 const cb = item.querySelector('input');
-                // Toggle is handled by native click — just update class
                 setTimeout(() => {
                     item.classList.toggle('checked', cb.checked);
                 }, 0);
@@ -994,57 +3730,35 @@
         });
     }
 
-    function validateProviderForm() {
-        const form = $('provider-profile-form');
-        clearErrors(form);
-        let valid = true;
-
-        const name = $('provider-name').value.trim();
-        const email = $('provider-email').value.trim();
-        const phone = $('provider-phone').value.trim();
-        const rate = $('provider-rate').value;
-        const bio = $('provider-bio').value.trim();
-        const cats = [...$('provider-categories').querySelectorAll('input:checked')].map(c => c.value);
-
-        if (!name) { showFieldError('provider-name', 'error-provider-name', 'Name is required'); valid = false; }
-        if (!email || !/\S+@\S+\.\S+/.test(email)) { showFieldError('provider-email', 'error-provider-email', 'Valid email is required'); valid = false; }
-        if (!phone) { showFieldError('provider-phone', 'error-provider-phone', 'Phone is required'); valid = false; }
-        if (cats.length === 0) { $('error-provider-categories').textContent = 'Select at least one category'; valid = false; }
-        if (!rate || rate < 15) { showFieldError('provider-rate', 'error-provider-rate', 'Minimum rate is $15/hr'); valid = false; }
-        if (!bio) { showFieldError('provider-bio', 'error-provider-bio', 'Bio is required'); valid = false; }
-
-        return valid;
+    function saveProviderProfile() {
+        // Delegate to API-based save
+        saveProviderProfileToAPI();
     }
 
-    function saveProviderProfile() {
-        if (!validateProviderForm()) return;
+    async function openProviderSetup(editMode) {
+        providerEditMode = editMode || false;
 
-        const cats = [...$('provider-categories').querySelectorAll('input:checked')].map(c => c.value);
-        const provider = {
-            id: generateId(),
-            name: $('provider-name').value.trim(),
-            email: $('provider-email').value.trim(),
-            phone: $('provider-phone').value.trim(),
-            categories: cats,
-            rate: parseFloat($('provider-rate').value),
-            bio: $('provider-bio').value.trim(),
-            rating: 0,
-            reviewCount: 0,
-            available: true,
-            createdAt: new Date().toISOString()
-        };
+        if (providerEditMode) {
+            $('provider-form-title').textContent = 'Edit Your Profile';
+            $('provider-form-subtitle').textContent = 'Update your provider profile information';
+            $('btn-save-profile').textContent = 'Save Changes';
+        } else {
+            $('provider-form-title').textContent = 'Set Up Your Provider Profile';
+            $('provider-form-subtitle').textContent = 'Create your profile to start receiving service requests';
+            $('btn-save-profile').textContent = 'Create Profile & Start';
+        }
 
-        // Add to global providers list
-        const providers = getProviders();
-        providers.push(provider);
-        setProviders(providers);
+        renderProviderSetupCategories();
 
-        // Save as current provider
-        setMyProvider(provider);
+        if (authUser) {
+            $('provider-email').value = authUser.email;
+            const profile = await loadProviderProfile();
+            if (profile && profile.fullName) {
+                renderProviderSetupForm(profile);
+            }
+        }
 
-        showView('view-provider-dashboard', 'provider-area');
-        renderProviderDashboard();
-        showToast('Profile created! You\'re now visible to customers.');
+        showView('view-provider-setup', 'provider-area');
     }
 
     // ===== RENDER: PROVIDER DASHBOARD =====
@@ -1055,33 +3769,51 @@
         const requests = getRequests();
         const reviews = getReviews();
 
-        // Header
-        const catNames = mp.categories.map(cid => {
+        // Header with avatar, info, edit button, and availability toggle
+        const catNames = (mp.categories || []).map(cid => {
             const cat = CATEGORIES.find(c => c.id === cid);
             return cat ? cat.name : cid;
         }).join(', ');
 
+        const avatarHtml = mp.profilePicture
+            ? '<div class="provider-avatar" style="overflow:hidden"><img src="' + esc(mp.profilePicture) + '" alt="Avatar" style="width:100%;height:100%;object-fit:cover"></div>'
+            : '<div class="provider-avatar">' + esc(getInitials(mp.name)) + '</div>';
+
+        const calloutText = mp.rate ? 'R' + Number(mp.rate).toFixed(0) + ' callout' : '';
+        const businessText = mp.businessName ? ' — ' + esc(mp.businessName) : '';
+
         $('provider-dashboard-header').innerHTML = `
             <div class="provider-profile-info">
-                <div class="provider-avatar">${esc(getInitials(mp.name))}</div>
+                ${avatarHtml}
                 <div>
                     <div class="provider-profile-name">${esc(mp.name)}</div>
-                    <div class="provider-profile-skills">${esc(catNames)} — ${formatCurrency(mp.rate)}/hr</div>
+                    <div class="provider-profile-skills">${esc(catNames)}${businessText}</div>
+                    ${calloutText ? '<div class="provider-profile-skills" style="margin-top:0.15rem">' + calloutText + '</div>' : ''}
                 </div>
             </div>
-            <div class="availability-toggle">
-                <span class="availability-label">${mp.available ? 'Available' : 'Unavailable'}</span>
-                <button class="toggle-switch ${mp.available ? 'on' : ''}" id="toggle-availability">
-                    <span class="toggle-knob"></span>
+            <div style="display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap">
+                <button class="profile-edit-btn" id="btn-edit-provider-profile">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                    Edit Profile
                 </button>
+                <div class="availability-toggle">
+                    <span class="availability-label">${mp.available ? 'Available' : 'Unavailable'}</span>
+                    <button class="toggle-switch ${mp.available ? 'on' : ''}" id="toggle-availability">
+                        <span class="toggle-knob"></span>
+                    </button>
+                </div>
             </div>
         `;
+
+        // Edit profile button
+        $('btn-edit-provider-profile').addEventListener('click', () => {
+            openProviderSetup(true);
+        });
 
         // Toggle event
         $('toggle-availability').addEventListener('click', () => {
             mp.available = !mp.available;
             setMyProvider(mp);
-            // Also update in global list
             const providers = getProviders();
             const idx = providers.findIndex(p => p.id === mp.id);
             if (idx !== -1) {
@@ -1091,6 +3823,10 @@
             renderProviderDashboard();
             showToast(mp.available ? 'You are now available for new requests' : 'You are now set as unavailable', mp.available ? 'success' : 'warning');
         });
+
+        // Certification badges & response time
+        renderCertificationBadges(mp.certifications || []);
+        renderProviderResponseTime(mp.avgResponseTime || 'N/A');
 
         // Stats
         const myRequests = requests.filter(r => r.providerId === mp.id);
@@ -1952,6 +4688,139 @@
     function init() {
         initData();
 
+        // ===== AUTH EVENT HANDLERS =====
+        $('login-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!validateLoginForm()) return;
+
+            const btn = $('btn-login-submit');
+            btn.disabled = true;
+            btn.textContent = 'Signing in...';
+
+            try {
+                await Auth.login(
+                    Security.sanitizeInput($('login-email').value.trim(), 100),
+                    $('login-password').value
+                );
+                onAuthSuccess();
+            } catch (err) {
+                $('error-login-general').textContent = err.message || 'Invalid email or password';
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Sign In';
+            }
+        });
+
+        $('signup-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!validateSignupForm()) return;
+
+            const btn = $('btn-signup-submit');
+            btn.disabled = true;
+            btn.textContent = 'Creating account...';
+
+            try {
+                const userType = document.querySelector('.type-btn.active').dataset.type;
+                await Auth.signup(
+                    Security.sanitizeInput($('signup-email').value.trim(), 100),
+                    $('signup-password').value,
+                    $('signup-confirm').value,
+                    userType
+                );
+                onAuthSuccess();
+            } catch (err) {
+                if (err.status === 409) {
+                    $('error-signup-email').textContent = 'An account with this email already exists';
+                } else {
+                    $('error-signup-general').textContent = err.message || 'Signup failed. Please try again.';
+                }
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Create Account';
+            }
+        });
+
+        $('link-to-signup').addEventListener('click', (e) => {
+            e.preventDefault();
+            clearAuthErrors();
+            showAuthView('view-signup');
+        });
+
+        $('link-to-login').addEventListener('click', (e) => {
+            e.preventDefault();
+            clearAuthErrors();
+            showAuthView('view-login');
+        });
+
+        // User type selector toggle
+        $$('.type-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                $$('.type-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+            });
+        });
+
+        // Logout
+        $('btn-logout').addEventListener('click', () => {
+            Auth.logout();
+            $('admin-area').classList.add('hidden');
+            $('nav-tabs').style.display = '';
+            $('login-form').reset();
+            $('signup-form').reset();
+            showAuthView('view-login');
+            showToast('You have been logged out', 'info');
+        });
+
+        // ===== CUSTOMER PROFILE EVENT HANDLERS =====
+        $('customer-profile-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            saveCustomerProfile();
+        });
+
+        $('cp-picture-input').addEventListener('change', (e) => {
+            if (e.target.files && e.target.files[0]) {
+                handleProfilePictureSelect(e.target.files[0]);
+            }
+        });
+
+        $('btn-remove-picture').addEventListener('click', () => {
+            customerProfilePictureData = '';
+            $('cp-picture-input').value = '';
+            updateProfilePicturePreview();
+        });
+
+        $('fab-profile').addEventListener('click', () => {
+            showView('view-customer-profile', 'customer-area');
+            renderCustomerProfile();
+        });
+
+        $('btn-back-profile').addEventListener('click', () => {
+            showView('view-categories', 'customer-area');
+            renderCategories();
+        });
+
+        // ===== AUTH CHECK =====
+        if (Auth.isLoggedIn()) {
+            const decoded = Auth.decodeToken(Auth.getToken());
+            if (decoded && decoded.exp * 1000 > Date.now()) {
+                authUser = { id: decoded.id, email: decoded.email, userType: decoded.userType };
+                hideAuthViews();
+                // Route admin users to admin area
+                if (authUser.userType === 'admin') {
+                    $('nav-tabs').style.display = 'none';
+                    $('customer-area').classList.add('hidden');
+                    $('provider-area').classList.add('hidden');
+                    $('admin-area').classList.remove('hidden');
+                    loadAdminDashboard();
+                }
+            } else {
+                Auth.clearToken();
+                showAuthView('view-login');
+            }
+        } else {
+            showAuthView('view-login');
+        }
+
         // Mode tabs
         $$('.nav-tab').forEach(tab => {
             tab.addEventListener('click', () => switchMode(tab.dataset.mode));
@@ -2000,6 +4869,242 @@
             e.preventDefault();
             saveProviderProfile();
         });
+
+        // Provider profile picture upload
+        $('provider-picture-input').addEventListener('change', (e) => {
+            if (e.target.files && e.target.files[0]) {
+                handleProviderPictureSelect(e.target.files[0]);
+            }
+        });
+
+        $('btn-remove-provider-picture').addEventListener('click', () => {
+            providerProfilePictureData = '';
+            $('provider-picture-input').value = '';
+            updateProviderPicturePreview();
+        });
+
+        // Service areas
+        $('btn-add-service-area').addEventListener('click', addServiceArea);
+        $('service-area-input').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                addServiceArea();
+            }
+        });
+
+        // Certifications
+        $('btn-add-cert').addEventListener('click', addCertificationEntry);
+
+        // ===== JOB POSTING EVENT HANDLERS =====
+        $('job-post-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            submitJob();
+        });
+
+        $('btn-back-post-job').addEventListener('click', () => {
+            showView('view-categories', 'customer-area');
+            renderCategories();
+        });
+
+        // ===== AUTO-FILL EVENT HANDLERS =====
+        // Description input → debounced analysis + char counter
+        $('job-description').addEventListener('input', onDescriptionInput);
+
+        // Quick-select chips
+        $$('.quick-chip').forEach(chip => {
+            chip.addEventListener('click', () => handleQuickChipClick(chip));
+        });
+
+        // Apply All suggestions
+        $('btn-apply-all-suggestions').addEventListener('click', applyAllSuggestions);
+
+        // Individual accept buttons
+        $$('.btn-accept-suggest').forEach(btn => {
+            btn.addEventListener('click', () => applySuggestion(btn.dataset.field));
+        });
+
+        $('btn-back-job-results').addEventListener('click', () => {
+            showView('view-categories', 'customer-area');
+            renderCategories();
+        });
+
+        $('btn-back-my-jobs').addEventListener('click', () => {
+            showView('view-categories', 'customer-area');
+            renderCategories();
+        });
+
+        // Toggle saved address
+        $('job-use-saved-address').addEventListener('change', async (e) => {
+            if (e.target.checked) {
+                try {
+                    const data = await Auth.apiCall('/customer/profile');
+                    const addr = data.profile.address;
+                    if (addr) {
+                        $('job-street').value = addr.street || '';
+                        $('job-suburb').value = addr.suburb || '';
+                        $('job-city').value = addr.city || '';
+                        $('job-province').value = addr.province || '';
+                    }
+                } catch (err) {
+                    // ignore
+                }
+            } else {
+                $('job-street').value = '';
+                $('job-suburb').value = '';
+                $('job-city').value = '';
+                $('job-province').value = '';
+            }
+        });
+
+        // Photo upload slots
+        $$('.photo-upload-slot').forEach(slot => {
+            const input = slot.querySelector('.photo-input');
+            const index = parseInt(slot.dataset.index);
+            slot.addEventListener('click', (e) => {
+                if (e.target.closest('.photo-remove-btn')) return;
+                input.click();
+            });
+            input.addEventListener('change', (e) => {
+                if (e.target.files && e.target.files[0]) {
+                    handleJobPhotoSelect(index, e.target.files[0]);
+                }
+            });
+        });
+
+        // Provider filter
+        $('btn-apply-filters').addEventListener('click', applyProviderFilters);
+
+        // FABs: Post a Job, My Jobs
+        $('fab-post-job').addEventListener('click', openPostJobForm);
+        $('fab-my-jobs').addEventListener('click', () => {
+            showView('view-my-jobs', 'customer-area');
+            loadMyJobs('all');
+        });
+
+        // My Jobs tabs
+        $$('.jobs-tab').forEach(tab => {
+            tab.addEventListener('click', () => loadMyJobs(tab.dataset.jfilter));
+        });
+
+        // ===== QUOTE SYSTEM EVENT HANDLERS =====
+
+        // Provider: Browse Jobs button
+        $('btn-browse-jobs').addEventListener('click', () => openAvailableJobs());
+
+        // Provider: My Quotes button
+        $('btn-my-quotes').addEventListener('click', () => openMyQuotes('all'));
+
+        // Provider: Available Jobs back button
+        $('btn-back-available-jobs').addEventListener('click', () => {
+            showView('view-provider-dashboard', 'provider-area');
+        });
+
+        // Provider: Available Jobs filter
+        $('btn-avail-filter').addEventListener('click', () => {
+            const loc = $('avail-filter-location').value.trim();
+            openAvailableJobs(loc || null);
+        });
+
+        // Provider: Submit Quote form
+        $('form-submit-quote').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const btn = $('btn-submit-quote');
+            if (btn.dataset.editQuoteId) {
+                submitEditQuote(btn.dataset.editQuoteId);
+            } else {
+                submitQuote();
+            }
+        });
+
+        // Provider: Auto-calc total on input change
+        ['quoteCalloutFee', 'quoteLabourCost', 'quoteMaterialsCost'].forEach(id => {
+            $(id).addEventListener('input', autoCalcQuoteTotal);
+        });
+
+        // Provider: Submit Quote back button
+        $('btn-back-submit-quote').addEventListener('click', () => {
+            const btn = $('btn-submit-quote');
+            btn.textContent = 'Submit Quote';
+            delete btn.dataset.editQuoteId;
+            openAvailableJobs();
+        });
+
+        // Provider: My Quotes back button
+        $('btn-back-my-quotes').addEventListener('click', () => {
+            showView('view-provider-dashboard', 'provider-area');
+        });
+
+        // Provider: My Quotes tabs
+        $$('.quotes-tab').forEach(tab => {
+            tab.addEventListener('click', () => openMyQuotes(tab.dataset.qfilter));
+        });
+
+        // Customer: Job Quotes back button
+        $('btn-back-job-quotes').addEventListener('click', () => {
+            showView('view-my-jobs', 'customer-area');
+            loadMyJobs('all');
+        });
+
+        // Customer: Payment back button
+        $('btn-back-payment').addEventListener('click', () => {
+            showView('view-my-jobs', 'customer-area');
+            loadMyJobs('all');
+        });
+
+        // ===== VERIFICATION EVENT HANDLERS =====
+        $('verification-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            submitVerification();
+        });
+
+        $('btn-back-verification').addEventListener('click', () => {
+            showView('view-provider-dashboard', 'provider-area');
+            renderProviderDashboard();
+            loadVerificationStatus().then(v => {
+                if (v) renderVerificationBadgeInDashboard(v.status);
+            });
+        });
+
+        // Document upload click handlers
+        ['id-front', 'id-back', 'selfie', 'proof-address'].forEach(field => {
+            const area = $('upload-' + field);
+            const input = $('input-' + field);
+            if (area && input) {
+                area.addEventListener('click', () => input.click());
+                input.addEventListener('change', (e) => {
+                    if (e.target.files && e.target.files[0]) {
+                        handleVerificationFileSelect(field, e.target.files[0]);
+                    }
+                });
+            }
+        });
+
+        // ===== ADMIN EVENT HANDLERS =====
+        $('btn-admin-logout').addEventListener('click', () => {
+            Auth.logout();
+            $('admin-area').classList.add('hidden');
+            $('nav-tabs').style.display = '';
+            $('login-form').reset();
+            $('signup-form').reset();
+            showAuthView('view-login');
+            showToast('You have been logged out', 'info');
+        });
+
+        $$('.admin-filter-tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                $$('.admin-filter-tab').forEach(t => t.classList.remove('active'));
+                tab.classList.add('active');
+                currentAdminFilter = tab.dataset.filter;
+                renderAdminVerificationList(currentAdminFilter);
+            });
+        });
+
+        $('btn-back-admin-review').addEventListener('click', () => {
+            showView('view-admin-dashboard', 'admin-area');
+        });
+
+        $('btn-admin-approve').addEventListener('click', approveVerification);
+        $('btn-admin-reject').addEventListener('click', rejectVerification);
 
         // Confirm modal
         $('btn-confirm-ok').addEventListener('click', () => {
@@ -2089,7 +5194,7 @@
         $('btn-toggle-map-size').addEventListener('click', toggleMapSize);
 
         // Render initial view
-        switchMode('customer');
+        switchMode(authUser ? authUser.userType : 'customer');
         updateEmergencyButton();
 
         // Initialize Leaflet map (after DOM is visible)
