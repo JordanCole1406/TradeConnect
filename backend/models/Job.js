@@ -66,8 +66,24 @@ const jobSchema = new mongoose.Schema({
     },
     status: {
         type: String,
-        enum: ['Open', 'Awaiting Payment', 'Paid - Awaiting Start', 'In Progress', 'Completed', 'Cancelled'],
+        enum: ['Open', 'Awaiting Payment', 'Paid - Awaiting Start', 'In Progress', 'Provider On Site', 'Completed - Pending Confirmation', 'Completed', 'Cancelled'],
         default: 'Open'
+    },
+    arrivalCode: {
+        type: String,
+        default: null
+    },
+    arrivalCodeExpiry: {
+        type: Date,
+        default: null
+    },
+    arrivalAttempts: {
+        type: Number,
+        default: 0
+    },
+    arrivedAt: {
+        type: Date,
+        default: null
     },
     createdAt: {
         type: Date,

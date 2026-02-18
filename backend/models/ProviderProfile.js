@@ -108,6 +108,15 @@ const providerProfileSchema = new mongoose.Schema({
         type: Number,
         default: 0
     },
+    backgroundCheckBadge: {
+        type: String,
+        enum: ['none', 'basic', 'enhanced', 'premium'],
+        default: 'none'
+    },
+    backgroundCheckExpiry: {
+        type: Date,
+        default: null
+    },
     updatedAt: {
         type: Date,
         default: Date.now

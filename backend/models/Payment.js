@@ -87,9 +87,69 @@ const paymentSchema = new mongoose.Schema({
         type: Boolean,
         default: true
     },
+    escrowStatus: {
+        type: String,
+        enum: ['held', 'released', 'refunded', 'disputed'],
+        default: 'held'
+    },
+    providerAmount: {
+        type: Number,
+        default: 0,
+        min: [0, 'Provider amount cannot be negative']
+    },
+    heldAt: {
+        type: Date,
+        default: null
+    },
+    releasedAt: {
+        type: Date,
+        default: null
+    },
+    refundedAt: {
+        type: Date,
+        default: null
+    },
+    autoReleaseAt: {
+        type: Date,
+        default: null
+    },
     escrowReleasedAt: {
         type: Date,
         default: null
+    },
+    disputeReason: {
+        type: String,
+        trim: true,
+        maxlength: [2000, 'Dispute reason cannot exceed 2000 characters'],
+        default: null
+    },
+    disputeStatus: {
+        type: String,
+        enum: ['none', 'open', 'resolved'],
+        default: 'none'
+    },
+    disputeResolvedAt: {
+        type: Date,
+        default: null
+    },
+    disputeResolution: {
+        type: String,
+        trim: true,
+        default: null
+    },
+    disputeOutcome: {
+        type: String,
+        enum: ['none', 'released_to_provider', 'refunded_to_customer', 'split'],
+        default: 'none'
+    },
+    refundedCommission: {
+        type: Number,
+        default: 0,
+        min: [0, 'Refunded commission cannot be negative']
+    },
+    isCommissionRefunded: {
+        type: Boolean,
+        default: false
     },
     webhookVerifiedAt: {
         type: Date,
@@ -113,6 +173,8 @@ paymentSchema.index({ jobId: 1 });
 paymentSchema.index({ customerId: 1, status: 1 });
 paymentSchema.index({ providerId: 1, status: 1 });
 paymentSchema.index({ paystackRef: 1 }, { unique: true });
+paymentSchema.index({ escrowStatus: 1, autoReleaseAt: 1 });
+paymentSchema.index({ disputeStatus: 1 });
 
 paymentSchema.pre('save', function (next) {
     this.updatedAt = Date.now();

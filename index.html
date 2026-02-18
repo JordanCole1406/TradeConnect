@@ -62,6 +62,18 @@
                     Service Provider
                 </button>
             </div>
+            <!-- User info + notification bell (shown when logged in) -->
+            <div class="nav-user-info" id="nav-user-info" style="display:none">
+                <span class="nav-user-name" id="nav-user-name"></span>
+                <span class="nav-user-type" id="nav-user-type"></span>
+            </div>
+            <button class="nav-bell" id="nav-notification-bell" style="display:none" aria-label="Unread messages">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+                    <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+                </svg>
+                <span class="nav-bell-badge" id="nav-bell-badge" style="display:none">0</span>
+            </button>
             <button class="btn-logout" id="btn-logout" style="display:none">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                     stroke-linecap="round" stroke-linejoin="round">
@@ -178,6 +190,21 @@
                                 </button>
                             </div>
                         </div>
+                        <p class="signup-terms" id="signup-commission-terms" style="display:none">
+                            By signing up as a provider, you agree to a
+                            <strong><span id="signup-commission-rate">10</span>% platform service fee</strong>
+                            on all completed jobs.
+                        </p>
+                        <div class="form-group terms-checkbox-group">
+                            <label class="terms-checkbox-label">
+                                <input type="checkbox" id="signup-terms-accept">
+                                I have read and agree to the
+                                <a href="#" id="link-view-terms" class="terms-link">Terms &amp; Conditions</a>
+                                and <a href="#" id="link-view-privacy" class="terms-link">Privacy Policy</a>.
+                                <span class="required">*</span>
+                            </label>
+                            <span class="form-error" id="error-signup-terms"></span>
+                        </div>
                         <span class="form-error" id="error-signup-general"></span>
                         <button type="submit" class="btn btn-primary btn-lg btn-full" id="btn-signup-submit">Create
                             Account</button>
@@ -194,6 +221,27 @@
     <!-- ============================================= -->
     <!-- ===== CUSTOMER VIEWS ======================== -->
     <!-- ============================================= -->
+    <!-- Safety reminder strip (shown after login, dismissible) -->
+    <div class="safety-strip" id="safety-strip" style="display:none">
+        <div class="safety-strip-inner">
+            <span>🛡️</span>
+            <span>All payments are secured through TradeConnect escrow. <strong>Never pay outside the app.</strong></span>
+            <button class="safety-strip-dismiss" id="btn-dismiss-safety-strip" aria-label="Dismiss">&times;</button>
+        </div>
+    </div>
+
+    <!-- Customer suspension banner -->
+    <div class="suspension-banner" id="suspension-banner" style="display:none">
+        <div class="suspension-banner-inner">
+            <span class="suspension-icon">🚫</span>
+            <div>
+                <strong>Your account has been suspended.</strong>
+                <p>You cannot post jobs or contact providers while suspended.</p>
+            </div>
+            <a href="mailto:support@tradeconnect.co.za" class="btn btn-sm btn-outline">Contact Support</a>
+        </div>
+    </div>
+
     <main id="customer-area" class="hidden">
 
         <!-- HERO + CATEGORY GRID -->
@@ -833,6 +881,7 @@
                     <button class="jobs-tab" data-jfilter="Awaiting Payment">Awaiting Payment</button>
                     <button class="jobs-tab" data-jfilter="Paid - Awaiting Start">Paid</button>
                     <button class="jobs-tab" data-jfilter="In Progress">In Progress</button>
+                    <button class="jobs-tab" data-jfilter="Completed - Pending Confirmation">Pending Confirm</button>
                     <button class="jobs-tab" data-jfilter="Completed">Completed</button>
                     <button class="jobs-tab" data-jfilter="Cancelled">Cancelled</button>
                 </div>
@@ -895,6 +944,45 @@
             </div>
         </section>
 
+        <!-- CONFIRM COMPLETION VIEW (Customer) -->
+        <section id="view-confirm-completion" class="view">
+            <div class="container container-sm">
+                <button class="btn btn-back" id="btn-back-confirm-completion" type="button">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="15 18 9 12 15 6" />
+                    </svg>
+                    My Jobs
+                </button>
+                <h2 class="section-title">Confirm Job Completion</h2>
+                <div class="auto-release-notice" id="auto-release-notice"></div>
+                <div class="confirmation-card" id="confirmation-card"></div>
+                <div class="confirmation-actions" id="confirmation-actions"></div>
+            </div>
+        </section>
+
+        <!-- DISPUTE VIEW (Customer) -->
+        <section id="view-dispute" class="view">
+            <div class="container container-sm">
+                <button class="btn btn-back" id="btn-back-dispute" type="button">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="15 18 9 12 15 6" />
+                    </svg>
+                    Back
+                </button>
+                <h2 class="section-title">Report an Issue</h2>
+                <div class="dispute-job-summary" id="dispute-job-summary"></div>
+                <div class="form-group">
+                    <label class="form-label" for="dispute-reason">What went wrong?</label>
+                    <textarea id="dispute-reason" class="form-input" rows="5" maxlength="2000"
+                        placeholder="Please describe the issue in detail..."></textarea>
+                    <div class="form-hint">Be specific about what happened so we can help resolve this fairly.</div>
+                </div>
+                <button class="btn btn-primary btn-full" id="btn-submit-dispute" type="button">Submit Dispute</button>
+            </div>
+        </section>
+
         <!-- FLOATING ACTION BUTTONS -->
         <div class="fab-container">
             <!-- Profile FAB -->
@@ -924,6 +1012,12 @@
                 </svg>
             </button>
 
+            <!-- Messages FAB -->
+            <button class="fab fab-secondary" id="fab-messages" title="Messages">
+                💬
+                <span class="fab-badge" id="fab-messages-badge" style="display:none">0</span>
+            </button>
+
             <!-- My Requests FAB (existing) -->
         </div>
         <button class="fab" id="fab-my-requests" title="My Requests">
@@ -937,11 +1031,39 @@
             </svg>
             <span class="fab-badge" id="fab-badge">0</span>
         </button>
+        <!-- CUSTOMER: CHAT LIST -->
+        <section id="view-chat-list" class="view">
+            <div class="container">
+                <button class="btn btn-back" id="btn-back-chat-list" type="button">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="15 18 9 12 15 6" />
+                    </svg>
+                    Back
+                </button>
+                <h2 class="section-title">Messages</h2>
+                <div id="chat-list-container">
+                    <!-- populated by JS -->
+                </div>
+            </div>
+        </section>
     </main>
 
     <!-- ============================================= -->
     <!-- ===== PROVIDER VIEWS ======================== -->
     <!-- ============================================= -->
+    <!-- Provider suspension banner -->
+    <div class="suspension-banner" id="suspension-banner-provider" style="display:none">
+        <div class="suspension-banner-inner">
+            <span class="suspension-icon">🚫</span>
+            <div>
+                <strong>Your account has been suspended.</strong>
+                <p>You cannot accept new jobs while suspended. Contact support to appeal.</p>
+            </div>
+            <a href="mailto:support@tradeconnect.co.za" class="btn btn-sm btn-outline">Contact Support</a>
+        </div>
+    </div>
+
     <main id="provider-area" class="hidden">
 
         <!-- PROVIDER: PROFILE SETUP / EDIT -->
@@ -1279,6 +1401,21 @@
                     </div>
                 </div>
 
+                <!-- Rating status warning banner (shown only when warning/suspended) -->
+                <div id="provider-rating-status-banner" style="display:none"></div>
+
+                <!-- Profile Completion Progress (hidden when 100%) -->
+                <div id="profile-completion-bar" style="display:none">
+                    <div class="profile-completion-header">
+                        <span>Profile Completion</span>
+                        <span id="profile-completion-pct">0%</span>
+                    </div>
+                    <div class="progress-bar-track">
+                        <div class="progress-bar-fill" id="profile-completion-fill" style="width:0%"></div>
+                    </div>
+                    <p class="profile-completion-hint" id="profile-completion-hint"></p>
+                </div>
+
                 <!-- Quick Stats -->
                 <div class="dashboard-stats" id="dashboard-stats">
                     <div class="dash-stat">
@@ -1319,6 +1456,17 @@
                         </svg>
                         My Quotes
                     </button>
+                    <button class="btn btn-outline btn-sm" id="btn-escrow-balance" type="button">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="12" y1="1" x2="12" y2="23"/>
+                            <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+                        </svg>
+                        Earnings
+                    </button>
+                    <button class="btn btn-outline btn-sm" id="btn-submit-bg-check" type="button">
+                        &#10003; Background Check
+                    </button>
                 </div>
 
                 <!-- Dashboard tabs -->
@@ -1331,6 +1479,9 @@
                     </button>
                     <button class="dash-tab" data-dtab="history" id="dtab-history">
                         Job History
+                    </button>
+                    <button class="dash-tab" data-dtab="messages" id="dtab-messages">
+                        Messages <span class="tab-badge" id="tab-badge-messages">0</span>
                     </button>
                 </div>
 
@@ -1351,6 +1502,13 @@
                 <!-- History panel -->
                 <div class="dash-panel" id="panel-history">
                     <div class="jobs-list" id="history-jobs-list">
+                        <!-- populated by JS -->
+                    </div>
+                </div>
+
+                <!-- Messages panel -->
+                <div class="dash-panel" id="panel-messages">
+                    <div id="chat-list-container-provider">
                         <!-- populated by JS -->
                     </div>
                 </div>
@@ -1427,6 +1585,21 @@
                         <span class="quote-total-value" id="quoteTotalDisplay">R 0.00</span>
                     </div>
 
+                    <div class="commission-preview" id="commission-preview" style="display:none">
+                        <div class="commission-preview-line">
+                            <span>Your quote</span>
+                            <span id="cp-quote-total">R 0.00</span>
+                        </div>
+                        <div class="commission-preview-line fee">
+                            <span>Platform fee (<span id="cp-rate">10</span>%)</span>
+                            <span id="cp-fee">-R 0.00</span>
+                        </div>
+                        <div class="commission-preview-line net">
+                            <span>You'll receive</span>
+                            <span id="cp-net">R 0.00</span>
+                        </div>
+                    </div>
+
                     <div class="form-section-title">Schedule & Details</div>
 
                     <div class="form-group">
@@ -1486,6 +1659,49 @@
                 </div>
             </div>
         </section>
+
+        <!-- PROVIDER: ACTIVE JOBS (API-backed) -->
+        <section id="view-provider-active-jobs" class="view">
+            <div class="container">
+                <button class="btn btn-back" id="btn-back-provider-active" type="button">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="15 18 9 12 15 6" />
+                    </svg>
+                    Dashboard
+                </button>
+                <h2 class="section-title">My Active Jobs</h2>
+                <div class="jobs-list" id="provider-active-jobs-list">
+                    <!-- populated by JS -->
+                </div>
+            </div>
+        </section>
+
+        <!-- PROVIDER: ESCROW BALANCE -->
+        <section id="view-escrow-balance" class="view">
+            <div class="container">
+                <button class="btn btn-back" id="btn-back-escrow" type="button">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="15 18 9 12 15 6" />
+                    </svg>
+                    Dashboard
+                </button>
+                <h2 class="section-title">Earnings & Escrow</h2>
+                <div class="earnings-stats" id="earnings-stats">
+                    <!-- populated by JS: total earned, jobs completed, avg per job, commission paid -->
+                </div>
+                <div class="escrow-balance-cards" id="escrow-balance-cards"></div>
+                <h3 class="section-title" style="margin-top:1.5rem">Payment History</h3>
+                <div class="jobs-list" id="escrow-jobs-list">
+                    <!-- populated by JS -->
+                </div>
+                <h3 class="section-title" style="margin-top:1.5rem">Payout History</h3>
+                <div class="payout-history-list" id="payout-history-list">
+                    <!-- populated by JS -->
+                </div>
+            </div>
+        </section>
     </main>
 
     <!-- ============================================= -->
@@ -1537,11 +1753,130 @@
                     <button class="admin-filter-tab" data-filter="Pending Review">Pending</button>
                     <button class="admin-filter-tab" data-filter="Verified">Verified</button>
                     <button class="admin-filter-tab" data-filter="Rejected">Rejected</button>
+                    <button class="admin-filter-tab" data-filter="Disputes">Disputes</button>
+                    <button class="admin-filter-tab" data-filter="Commission">Commission</button>
+                    <button class="admin-filter-tab" data-filter="Payouts">Payouts</button>
+                    <button class="admin-filter-tab" data-filter="Flagged Chats">Flagged Chats</button>
+                    <button class="admin-filter-tab" data-filter="Emergencies">Emergencies</button>
+                    <button class="admin-filter-tab" data-filter="Reviews">Reviews</button>
+                    <button class="admin-filter-tab" data-filter="Ratings">Ratings</button>
+                    <button class="admin-filter-tab" data-filter="BG Checks">BG Checks</button>
+                    <button class="admin-filter-tab" data-filter="Violations">Violations</button>
+                    <button class="admin-filter-tab" data-filter="Flag Stats">Flag Stats</button>
                 </div>
 
                 <!-- Verification List -->
                 <div class="admin-verification-list" id="admin-verification-list">
                     <!-- populated by JS -->
+                </div>
+
+                <!-- Disputes List (shown when Disputes tab active) -->
+                <div class="admin-disputes-list" id="admin-disputes-list" style="display:none">
+                    <!-- populated by JS -->
+                </div>
+
+                <!-- Commission Panel (shown when Commission tab active) -->
+                <div class="admin-commission-panel" id="admin-commission-panel" style="display:none">
+                    <div class="commission-stats-cards" id="commission-stats-cards">
+                        <!-- populated by JS -->
+                    </div>
+                    <h3 class="section-title" style="margin-top:1.5rem">Commission by Category</h3>
+                    <div class="commission-category-table" id="commission-category-table">
+                        <!-- populated by JS -->
+                    </div>
+                    <div style="margin-top:1rem">
+                        <button class="btn btn-outline btn-sm" id="btn-export-commission" type="button">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                                <polyline points="7 10 12 15 17 10"/>
+                                <line x1="12" y1="15" x2="12" y2="3"/>
+                            </svg>
+                            Export CSV
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Payouts Panel (shown when Payouts tab active) -->
+                <div class="admin-payouts-panel" id="admin-payouts-panel" style="display:none">
+                    <div class="payout-stats-cards" id="payout-stats-cards">
+                        <!-- populated by JS -->
+                    </div>
+                    <h3 class="section-title" style="margin-top:1.5rem">Pending Payouts</h3>
+                    <div class="admin-payouts-list" id="admin-payouts-list">
+                        <!-- populated by JS -->
+                    </div>
+                </div>
+
+                <!-- Flagged Chats Panel -->
+                <div class="admin-flagged-chats-panel" id="admin-flagged-chats-panel" style="display:none">
+                    <!-- Severity filter bar -->
+                    <div class="flagged-chats-filter" style="display:flex;gap:0.5rem;margin-bottom:1rem;flex-wrap:wrap">
+                        <button class="admin-filter-tab active" data-sev="all" style="font-size:0.8rem;padding:0.3rem 0.8rem">All</button>
+                        <button class="admin-filter-tab" data-sev="low" style="font-size:0.8rem;padding:0.3rem 0.8rem">Low</button>
+                        <button class="admin-filter-tab" data-sev="medium" style="font-size:0.8rem;padding:0.3rem 0.8rem">Medium</button>
+                        <button class="admin-filter-tab" data-sev="high" style="font-size:0.8rem;padding:0.3rem 0.8rem">High</button>
+                        <button class="admin-filter-tab" data-sev="critical" style="font-size:0.8rem;padding:0.3rem 0.8rem">Critical</button>
+                    </div>
+                    <div id="flagged-chats-list">
+                        <!-- populated by JS -->
+                    </div>
+                </div>
+
+                <!-- Emergencies Panel -->
+                <div id="admin-emergencies-panel" style="display:none">
+                    <div id="admin-emergencies-list">
+                        <!-- populated by JS -->
+                    </div>
+                </div>
+
+                <!-- Reviews Panel -->
+                <div id="admin-reviews-panel" style="display:none">
+                    <div id="admin-reviews-list">
+                        <!-- populated by JS -->
+                    </div>
+                </div>
+
+                <!-- Ratings Panel -->
+                <div id="admin-ratings-panel" style="display:none">
+                    <div id="admin-ratings-list">
+                        <!-- populated by JS -->
+                    </div>
+                </div>
+
+                <!-- Background Checks Panel -->
+                <div id="admin-bg-checks-panel" style="display:none">
+                    <div id="admin-bg-checks-list">
+                        <!-- populated by JS -->
+                    </div>
+                </div>
+
+                <!-- Violations Panel -->
+                <div id="admin-violations-panel" style="display:none">
+                    <div style="display:flex;gap:0.75rem;margin-bottom:1rem;flex-wrap:wrap;align-items:center">
+                        <select id="violations-filter-status" class="form-control" style="width:auto;padding:0.4rem 0.75rem;font-size:0.85rem">
+                            <option value="">All Status</option>
+                            <option value="unresolved">Unresolved</option>
+                            <option value="resolved">Resolved</option>
+                        </select>
+                        <select id="violations-filter-severity" class="form-control" style="width:auto;padding:0.4rem 0.75rem;font-size:0.85rem">
+                            <option value="">All Severity</option>
+                            <option value="low">Low</option>
+                            <option value="medium">Medium</option>
+                            <option value="high">High</option>
+                            <option value="critical">Critical</option>
+                        </select>
+                    </div>
+                    <div id="admin-violations-list">
+                        <!-- populated by JS -->
+                    </div>
+                </div>
+
+                <!-- Flag Stats Panel -->
+                <div id="admin-flag-stats-panel" style="display:none">
+                    <div id="flag-stats-content">
+                        <!-- populated by JS -->
+                    </div>
                 </div>
             </div>
         </section>
@@ -1620,34 +1955,150 @@
         </div>
     </div>
 
-    <!-- Review Modal -->
+    <!-- Review Modal (enhanced) -->
     <div class="modal-overlay" id="modal-review">
-        <div class="modal">
+        <div class="modal modal-lg">
             <div class="modal-header">
-                <h3>Rate & Review</h3>
+                <h3 id="review-modal-title">Rate &amp; Review</h3>
                 <button class="modal-close" id="btn-review-close">&times;</button>
             </div>
             <div class="modal-body">
-                <div class="review-provider-info" id="review-provider-info">
-                    <!-- populated by JS -->
+                <div id="review-subject-info" style="margin-bottom:1rem"></div>
+
+                <!-- Overall rating -->
+                <div class="form-group">
+                    <label>Overall Rating <span style="color:var(--danger)">*</span></label>
+                    <div class="star-rating-input" id="star-rating-input">
+                        <span class="star-btn" data-star="1">★</span>
+                        <span class="star-btn" data-star="2">★</span>
+                        <span class="star-btn" data-star="3">★</span>
+                        <span class="star-btn" data-star="4">★</span>
+                        <span class="star-btn" data-star="5">★</span>
+                    </div>
+                    <span class="form-error" id="error-rating"></span>
                 </div>
-                <div class="star-rating-input" id="star-rating-input">
-                    <span class="star-btn" data-star="1">★</span>
-                    <span class="star-btn" data-star="2">★</span>
-                    <span class="star-btn" data-star="3">★</span>
-                    <span class="star-btn" data-star="4">★</span>
-                    <span class="star-btn" data-star="5">★</span>
+
+                <!-- Category ratings (populated by JS) -->
+                <div id="review-category-ratings"></div>
+
+                <!-- Written review -->
+                <div class="form-group">
+                    <label for="review-text">Written Review <span class="review-optional">(optional)</span></label>
+                    <textarea id="review-text" placeholder="Share your experience..." rows="3" maxlength="500"></textarea>
+                    <div class="char-count"><span id="review-char-count">0</span>/500</div>
                 </div>
-                <span class="form-error" id="error-rating"></span>
-                <div class="form-group" style="margin-top:1rem">
-                    <label for="review-text">Your Review</label>
-                    <textarea id="review-text" placeholder="Share your experience..." rows="3"
-                        maxlength="500"></textarea>
+
+                <!-- Would hire again -->
+                <div class="form-group">
+                    <label id="review-hire-label">Would you hire again?</label>
+                    <div class="hire-again-btns">
+                        <button type="button" class="btn btn-sm hire-again-btn" data-value="true">&#128077; Yes</button>
+                        <button type="button" class="btn btn-sm hire-again-btn" data-value="false">&#128078; No</button>
+                    </div>
+                </div>
+
+                <!-- Photo upload (optional, max 3) -->
+                <div class="form-group">
+                    <label>Photos <span class="review-optional">(optional, max 3)</span></label>
+                    <div class="review-photo-slots" id="review-photo-slots">
+                        <div class="review-photo-slot" data-slot="0">
+                            <span>+</span>
+                            <input type="file" accept="image/*" class="review-photo-input" data-slot="0">
+                        </div>
+                        <div class="review-photo-slot" data-slot="1">
+                            <span>+</span>
+                            <input type="file" accept="image/*" class="review-photo-input" data-slot="1">
+                        </div>
+                        <div class="review-photo-slot" data-slot="2">
+                            <span>+</span>
+                            <input type="file" accept="image/*" class="review-photo-input" data-slot="2">
+                        </div>
+                    </div>
                 </div>
             </div>
             <div class="modal-footer">
                 <button class="btn btn-secondary" id="btn-review-cancel">Cancel</button>
                 <button class="btn btn-primary" id="btn-review-submit">Submit Review</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Reviews Display Modal -->
+    <div class="modal-overlay" id="modal-reviews-display">
+        <div class="modal modal-lg">
+            <div class="modal-header">
+                <h3 id="reviews-display-title">Reviews</h3>
+                <button class="modal-close" id="btn-reviews-display-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div id="reviews-summary"></div>
+                <div class="review-sort-bar">
+                    <button class="review-sort-btn active" data-sort="recent">Most Recent</button>
+                    <button class="review-sort-btn" data-sort="highest">Highest</button>
+                    <button class="review-sort-btn" data-sort="lowest">Lowest</button>
+                </div>
+                <div id="reviews-list"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Background Check Submission Modal -->
+    <div class="modal-overlay" id="modal-background-check">
+        <div class="modal modal-lg">
+            <div class="modal-header">
+                <h3>Background Check Submission</h3>
+                <button class="modal-close" id="btn-bg-check-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p style="color:var(--text-secondary);margin-bottom:1rem;font-size:0.9rem">
+                    Submit your documents for verification. Results are typically available within 5–10 business days.
+                </p>
+                <div class="form-group">
+                    <label for="bg-check-type">Check Type</label>
+                    <select id="bg-check-type" class="form-input">
+                        <option value="basic">Basic — ID + Criminal Check</option>
+                        <option value="enhanced">Enhanced — ID + Criminal + Employment History</option>
+                        <option value="premium">Premium — All Above + Credit Check</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Police Clearance Certificate <span style="color:var(--danger)">*</span></label>
+                    <div class="doc-upload-area" id="preview-police-clearance">
+                        <span>Click to upload (PDF or image, max 5MB)</span>
+                        <input type="file" id="upload-police-clearance" accept=".pdf,image/*" style="display:none">
+                    </div>
+                </div>
+                <!-- Enhanced fields (hidden until enhanced/premium selected) -->
+                <div id="bg-enhanced-fields" style="display:none">
+                    <div class="form-group">
+                        <label>Employment History Document</label>
+                        <div class="doc-upload-area" id="preview-employment-history">
+                            <span>Click to upload (PDF or image, max 5MB)</span>
+                            <input type="file" id="upload-employment-history" accept=".pdf,image/*" style="display:none">
+                        </div>
+                    </div>
+                </div>
+                <!-- Premium fields (hidden until premium selected) -->
+                <div id="bg-premium-fields" style="display:none">
+                    <div class="form-group">
+                        <label>Credit Check Authorization</label>
+                        <div class="doc-upload-area" id="preview-credit-check">
+                            <span>Click to upload (PDF or image, max 5MB)</span>
+                            <input type="file" id="upload-credit-check" accept=".pdf,image/*" style="display:none">
+                        </div>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="checkbox-label" style="display:flex;align-items:center;gap:0.5rem;cursor:pointer">
+                        <input type="checkbox" id="bg-consent-check">
+                        I consent to a background check being conducted on my personal information
+                    </label>
+                    <span class="form-error" id="error-bg-consent"></span>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" id="btn-bg-check-cancel">Cancel</button>
+                <button class="btn btn-primary" id="btn-bg-check-submit">Submit Documents</button>
             </div>
         </div>
     </div>
@@ -1686,23 +2137,32 @@
 
     <!-- In-App Messaging Modal -->
     <div class="modal-overlay" id="modal-messaging">
-        <div class="modal modal-lg">
-            <div class="modal-header">
-                <h3>💬 In-App Messages</h3>
+        <div class="modal modal-lg modal-chat">
+            <div class="chat-modal-header">
+                <div class="chat-header-info">
+                    <div class="chat-partner-avatar" id="chat-partner-avatar">?</div>
+                    <div>
+                        <h3 id="chat-partner-name">Messages</h3>
+                        <span class="chat-job-title" id="chat-job-title"></span>
+                    </div>
+                </div>
                 <button class="modal-close" id="btn-messaging-close">&times;</button>
             </div>
-            <div class="modal-body" id="messaging-body">
-                <div class="messaging-warning-banner" id="messaging-warning" style="display:none">
-                    ⚠️ Reminder: Off-platform payments void your insurance and dispute protection.
-                </div>
-                <div class="messages-container" id="messages-container">
-                    <!-- populated by JS -->
-                </div>
-                <div class="message-input-area">
-                    <input type="text" id="message-input" placeholder="Type a message..." maxlength="500"
-                        autocomplete="off">
-                    <button class="btn btn-primary btn-sm" id="btn-send-message">Send</button>
-                </div>
+            <div class="chat-safety-banner">
+                🔒 Secure In-App Messaging &middot; Off-platform payments void protection
+            </div>
+            <div class="messaging-warning-banner" id="messaging-warning" style="display:none"></div>
+            <div class="messages-container" id="messages-container">
+                <!-- populated by JS -->
+            </div>
+            <div class="typing-indicator" id="chat-typing-indicator" style="display:none">
+                <span></span><span></span><span></span>
+            </div>
+            <div class="chat-input-area">
+                <input type="file" id="chat-image-input" accept="image/jpeg,image/png" style="display:none">
+                <button class="btn-icon-chat" id="btn-chat-image" type="button" title="Share image">📷</button>
+                <input type="text" id="message-input" placeholder="Type a message..." maxlength="500" autocomplete="off">
+                <button class="btn btn-primary btn-sm" id="btn-send-message" type="button">Send</button>
             </div>
         </div>
     </div>
@@ -1728,21 +2188,57 @@
                 <button class="modal-close" id="btn-emergency-close">&times;</button>
             </div>
             <div class="modal-body">
-                <p style="margin-bottom:1rem;color:var(--text-secondary)">Select an action below. Your safety is our
-                    priority.</p>
-                <div class="emergency-options">
+                <p style="margin-bottom:1rem;color:var(--text-secondary)">Your safety is our priority. Select an action below.</p>
+
+                <!-- Main options (shown by default) -->
+                <div id="emergency-main-options">
                     <a href="tel:10111" class="emergency-option emergency-call" id="btn-emergency-call">
                         <span class="emergency-option-icon">📞</span>
                         <span class="emergency-option-text">Call Emergency Services (10111)</span>
                     </a>
+                    <button class="emergency-option" id="btn-emergency-report">
+                        <span class="emergency-option-icon">⚠️</span>
+                        <span class="emergency-option-text">Report Safety Issue</span>
+                    </button>
+                    <button class="emergency-option" id="btn-emergency-cancel-job">
+                        <span class="emergency-option-icon">🚫</span>
+                        <span class="emergency-option-text">Cancel Job (Safety Reason)</span>
+                    </button>
                     <button class="emergency-option emergency-support" id="btn-emergency-support">
                         <span class="emergency-option-icon">🛡️</span>
-                        <span class="emergency-option-text">Alert Platform Support</span>
+                        <span class="emergency-option-text">Contact Support</span>
                     </button>
-                    <button class="emergency-option emergency-location" id="btn-emergency-location">
-                        <span class="emergency-option-icon">📍</span>
-                        <span class="emergency-option-text">Share Live Location</span>
-                    </button>
+                </div>
+
+                <!-- Safety report sub-form (hidden by default) -->
+                <div id="emergency-report-form" style="display:none">
+                    <button class="btn btn-outline btn-sm" id="btn-emergency-report-back" style="margin-bottom:0.75rem">&larr; Back</button>
+                    <div class="form-group">
+                        <label for="emergency-issue-type">Issue Type</label>
+                        <select id="emergency-issue-type" class="form-control">
+                            <option value="">Select type...</option>
+                            <option value="Harassment">Harassment</option>
+                            <option value="Unsafe Location">Unsafe Location</option>
+                            <option value="Threatening Behavior">Threatening Behavior</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="emergency-description">Description</label>
+                        <textarea id="emergency-description" class="form-control" rows="3"
+                            placeholder="Describe the situation..." maxlength="2000"></textarea>
+                    </div>
+                    <button class="btn btn-danger btn-full" id="btn-emergency-submit-report">Submit Safety Report</button>
+                </div>
+
+                <!-- Support contact info (hidden by default) -->
+                <div id="emergency-support-info" style="display:none">
+                    <button class="btn btn-outline btn-sm" id="btn-emergency-support-back" style="margin-bottom:0.75rem">&larr; Back</button>
+                    <div class="support-contact-card">
+                        <p><strong>TradeConnect Safety Line</strong></p>
+                        <p><a href="tel:+27800123456">0800 123 456</a> (24/7)</p>
+                        <p><a href="mailto:safety@tradeconnect.co.za">safety@tradeconnect.co.za</a></p>
+                    </div>
                 </div>
             </div>
         </div>
@@ -1788,6 +2284,111 @@
             </div>
             <div class="modal-footer" id="arrival-code-footer">
                 <!-- populated by JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Live Tracking Modal -->
+    <div class="modal-overlay" id="modal-tracking">
+        <div class="modal modal-lg">
+            <div class="modal-header">
+                <h3>📍 Provider Location</h3>
+                <button class="modal-close" id="btn-tracking-close">&times;</button>
+            </div>
+            <div class="modal-body" style="padding-bottom:0">
+                <div id="tracking-status-bar" style="margin-bottom:0.75rem;font-weight:500"></div>
+                <div id="tracking-map" style="height:300px;border-radius:var(--radius-md);overflow:hidden;background:#e5e7eb"></div>
+                <div id="tracking-eta" style="margin-top:0.75rem;font-size:0.9rem;color:var(--text-secondary);padding-bottom:1rem"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Terms & Conditions Modal -->
+    <div class="modal-overlay" id="modal-terms">
+        <div class="modal modal-lg">
+            <div class="modal-header">
+                <h3 id="terms-modal-title">Terms &amp; Conditions</h3>
+                <button class="modal-close" id="btn-terms-modal-close">&times;</button>
+            </div>
+            <div class="modal-body" id="terms-modal-body" style="max-height:60vh;overflow-y:auto">
+                <h4>TradeConnect Platform Terms of Use — Version 2.0</h4>
+                <p><strong>Effective: February 2026</strong></p>
+                <br>
+                <h5>1. Payment Policy</h5>
+                <p>All payments for services must be made exclusively through the TradeConnect platform. Off-platform cash payments, direct bank transfers, or third-party payment apps (EFT, Zelle, PayPal, SnapScan, etc.) are strictly prohibited and void all insurance coverage and dispute protections.</p>
+                <br>
+                <h5>2. Platform Commission (Providers)</h5>
+                <p>A <strong>10% service fee</strong> is deducted from all completed job payments. This fee covers platform maintenance, insurance, payment processing, and dispute resolution services.</p>
+                <br>
+                <h5>3. Communication Policy</h5>
+                <p>All job-related communication must remain within the TradeConnect messaging system until payment is confirmed. Sharing personal contact details (phone numbers, emails, WhatsApp) before payment completion is prohibited.</p>
+                <br>
+                <h5>4. Escrow &amp; Payment Release</h5>
+                <p>Customer payments are held in escrow until job completion is confirmed. Funds are released to providers within 3-5 business days of confirmed completion. Disputed amounts are withheld pending resolution.</p>
+                <br>
+                <h5>5. Suspension Policy</h5>
+                <p>Accounts may be suspended for: off-platform payment arrangements, sharing contact information before payment, repeated policy violations, or failed background checks. Suspended accounts may submit an appeal through the platform.</p>
+                <br>
+                <h5>6. Reviews &amp; Ratings</h5>
+                <p>Reviews may only be submitted within 7 days of job completion (escrow released). Reviews must be truthful and based on actual job experience. Fake reviews result in immediate suspension.</p>
+                <br>
+                <h5>7. Background Checks (Providers)</h5>
+                <p>Providers may voluntarily submit background check documents. Basic checks require a police clearance certificate. Enhanced and Premium tiers require additional documentation. Annual renewal is required.</p>
+                <br>
+                <h5>8. Data Privacy</h5>
+                <p>TradeConnect collects and processes personal data in accordance with POPIA (Protection of Personal Information Act). Your data is used solely for platform operations and is never sold to third parties.</p>
+                <br>
+                <h5>9. Dispute Resolution</h5>
+                <p>All disputes must be submitted through the TradeConnect dispute system within 48 hours of the issue arising. Our team will review within 3-5 business days.</p>
+                <br>
+                <h5>10. Emergency Procedures</h5>
+                <p>If you feel unsafe during a job, use the Emergency button in the app. TradeConnect will notify emergency services and your designated contacts. Jobs can be cancelled immediately for safety reasons without penalty.</p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" id="btn-terms-accept-close">Close</button>
+                <button class="btn btn-primary" id="btn-terms-accept-confirm" style="display:none">I Accept</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Terms Update Modal (shown on login when version has changed) -->
+    <div class="modal-overlay" id="modal-terms-update">
+        <div class="modal modal-md">
+            <div class="modal-header">
+                <h3>📋 Terms &amp; Conditions Updated</h3>
+            </div>
+            <div class="modal-body">
+                <p style="margin-bottom:1rem">Our Terms &amp; Conditions have been updated. Please review and accept the new terms to continue using TradeConnect.</p>
+                <div style="background:var(--bg-dark);border-radius:var(--radius-md);padding:1rem;font-size:0.85rem">
+                    <strong>Key changes in Version 2.0:</strong>
+                    <ul style="margin-top:0.5rem;padding-left:1.25rem;line-height:1.8">
+                        <li>Expanded payment protection policy</li>
+                        <li>Updated messaging and communication rules</li>
+                        <li>Clarified suspension and appeal procedures</li>
+                        <li>New background check framework</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" id="btn-terms-update-logout">Log Out</button>
+                <button class="btn btn-primary" id="btn-terms-update-accept">Review &amp; Accept</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- One-time Payment Reminder Modal (before first job post / quote per session) -->
+    <div class="modal-overlay" id="modal-terms-reminder">
+        <div class="modal modal-sm">
+            <div class="modal-header">
+                <h3>Quick Reminder 🛡️</h3>
+            </div>
+            <div class="modal-body" style="text-align:center">
+                <div style="font-size:3rem;margin-bottom:0.75rem">🛡️</div>
+                <p style="font-size:1rem;font-weight:600;margin-bottom:0.5rem">All payments must go through TradeConnect</p>
+                <p style="font-size:0.875rem;color:var(--text-secondary);line-height:1.55">If a provider asks you to pay outside the app, decline and report it. Off-platform payments void your insurance and dispute protection.</p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-primary btn-full" id="btn-reminder-ok">Got it, continue</button>
             </div>
         </div>
     </div>

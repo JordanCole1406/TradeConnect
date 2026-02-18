@@ -5,8 +5,13 @@ const Payment = require('../models/Payment');
 const Quote = require('../models/Quote');
 const Job = require('../models/Job');
 const ProviderProfile = require('../models/ProviderProfile');
+const CommissionConfig = require('../models/CommissionConfig');
+const Payout = require('../models/Payout');
+const Message = require('../models/Message');
 const { protect } = require('../middleware/auth');
 const { customerOnly } = require('../middleware/customerOnly');
+const { providerOnly } = require('../middleware/providerOnly');
+const { adminOnly } = require('../middleware/adminOnly');
 
 const router = express.Router();
 
@@ -101,7 +106,7 @@ router.post('/initialize', protect, customerOnly, async (req, res) => {
         }
 
         // --- SERVER-SIDE AMOUNT CALCULATION ---
-        const commissionRate = parseFloat(process.env.COMMISSION_RATE) || 0.10;
+        const commissionRate = await CommissionConfig.getCurrentRate();
         const subtotal = quote.calloutFee + quote.labourCost + quote.materialsCost;
         const commissionAmount = Math.round(subtotal * commissionRate * 100) / 100;
         const totalAmount = Math.round((subtotal + commissionAmount) * 100) / 100;
@@ -127,10 +132,12 @@ router.post('/initialize', protect, customerOnly, async (req, res) => {
             commissionAmount,
             totalAmount,
             amountInKobo,
+            providerAmount: Math.round(subtotal * 100) / 100,
             currency: 'ZAR',
             status: 'pending',
             paystackRef: reference,
-            isEscrow: true
+            isEscrow: true,
+            escrowStatus: 'held'
         });
         await payment.save();
 
@@ -213,6 +220,8 @@ router.get('/verify/:reference', protect, customerOnly, async (req, res) => {
                 payment.method = paystackData.data.channel || 'unknown';
                 payment.paystackTransactionId = String(paystackData.data.id);
                 payment.webhookVerifiedAt = new Date();
+                payment.heldAt = new Date();
+                payment.escrowStatus = 'held';
                 await payment.save();
 
                 // Advance job status
@@ -275,7 +284,12 @@ router.get('/job/:jobId', protect, async (req, res) => {
             currency: payment.currency,
             method: payment.method,
             isEscrow: payment.isEscrow,
+            escrowStatus: payment.escrowStatus,
+            heldAt: payment.heldAt,
+            releasedAt: payment.releasedAt,
             escrowReleasedAt: payment.escrowReleasedAt,
+            providerAmount: payment.providerAmount,
+            disputeStatus: payment.disputeStatus,
             createdAt: payment.createdAt
         };
 
@@ -355,6 +369,8 @@ router.post('/webhook', async (req, res) => {
             payment.method = event.data.channel || 'unknown';
             payment.paystackTransactionId = String(event.data.id);
             payment.webhookVerifiedAt = new Date();
+            payment.heldAt = new Date();
+            payment.escrowStatus = 'held';
             await payment.save();
 
             // Advance job status
@@ -363,10 +379,167 @@ router.post('/webhook', async (req, res) => {
                 updatedAt: Date.now()
             });
 
+            // System message: payment received
+            await Message.createSystemMessage(payment.jobId, 'Payment received — job is starting soon.');
+
             console.log('[Payments] Webhook: payment successful for job:', payment.jobId);
         }
     } catch (err) {
         console.error('[Payments] Webhook processing error:', err.message);
+    }
+});
+
+// ==========================================
+// GET /api/payments/escrow/balance
+// Provider's escrow balance summary
+// ==========================================
+router.get('/escrow/balance', protect, providerOnly, async (req, res) => {
+    try {
+        const payments = await Payment.find({
+            providerId: req.user._id,
+            status: 'successful'
+        }).select('jobId providerAmount commissionAmount totalAmount escrowStatus heldAt releasedAt');
+
+        let inEscrow = 0;
+        let available = 0;
+        let totalEarned = 0;
+
+        const jobs = [];
+        for (const p of payments) {
+            if (p.escrowStatus === 'held' || p.escrowStatus === 'disputed') {
+                inEscrow += p.providerAmount;
+            } else if (p.escrowStatus === 'released') {
+                available += p.providerAmount;
+                totalEarned += p.providerAmount;
+            }
+            jobs.push({
+                jobId: p.jobId,
+                providerAmount: p.providerAmount,
+                commissionAmount: p.commissionAmount,
+                totalAmount: p.totalAmount,
+                escrowStatus: p.escrowStatus,
+                heldAt: p.heldAt,
+                releasedAt: p.releasedAt
+            });
+        }
+
+        res.json({
+            inEscrow: Math.round(inEscrow * 100) / 100,
+            available: Math.round(available * 100) / 100,
+            totalEarned: Math.round(totalEarned * 100) / 100,
+            jobs
+        });
+    } catch (err) {
+        console.error('[Payments] Escrow balance error:', err.message);
+        res.status(500).json({ message: 'Failed to load escrow balance' });
+    }
+});
+
+// ==========================================
+// POST /api/payments/:id/refund
+// Admin refunds a payment
+// ==========================================
+router.post('/:id/refund', protect, adminOnly, async (req, res) => {
+    try {
+        const payment = await Payment.findById(req.params.id);
+        if (!payment) {
+            return res.status(404).json({ message: 'Payment not found' });
+        }
+
+        if (payment.escrowStatus === 'refunded') {
+            return res.status(400).json({ message: 'Payment already refunded' });
+        }
+
+        if (payment.escrowStatus === 'released') {
+            return res.status(400).json({ message: 'Cannot refund released payment' });
+        }
+
+        const { resolution } = req.body;
+
+        payment.escrowStatus = 'refunded';
+        payment.status = 'refunded';
+        payment.refundedAt = new Date();
+        payment.refundedCommission = payment.commissionAmount;
+        payment.isCommissionRefunded = true;
+        if (resolution) {
+            payment.disputeResolution = resolution;
+        }
+        await payment.save();
+
+        // Cancel the job
+        await Job.findByIdAndUpdate(payment.jobId, {
+            status: 'Cancelled',
+            updatedAt: Date.now()
+        });
+
+        res.json({
+            message: 'Payment refunded and job cancelled',
+            escrowStatus: 'refunded',
+            refundedAt: payment.refundedAt
+        });
+    } catch (err) {
+        console.error('[Payments] Refund error:', err.message);
+        res.status(500).json({ message: 'Failed to process refund' });
+    }
+});
+
+// ==========================================
+// POST /api/payments/:id/release
+// Admin force-releases escrow to provider
+// ==========================================
+router.post('/:id/release', protect, adminOnly, async (req, res) => {
+    try {
+        const payment = await Payment.findById(req.params.id);
+        if (!payment) {
+            return res.status(404).json({ message: 'Payment not found' });
+        }
+
+        if (payment.status !== 'successful') {
+            return res.status(400).json({ message: 'Only successful payments can be released' });
+        }
+
+        if (payment.escrowStatus === 'released') {
+            return res.status(400).json({ message: 'Payment already released' });
+        }
+
+        if (payment.escrowStatus === 'refunded') {
+            return res.status(400).json({ message: 'Cannot release a refunded payment' });
+        }
+
+        payment.escrowStatus = 'released';
+        payment.releasedAt = new Date();
+        payment.escrowReleasedAt = new Date();
+        payment.autoReleaseAt = null;
+        if (payment.disputeStatus === 'open') {
+            payment.disputeStatus = 'resolved';
+            payment.disputeResolvedAt = new Date();
+            payment.disputeOutcome = 'released_to_provider';
+        }
+        await payment.save();
+
+        // Create payout record
+        const payout = await Payout.createFromRelease(payment, 'admin_released');
+
+        // Update job status
+        await Job.findByIdAndUpdate(payment.jobId, {
+            status: 'Completed',
+            updatedAt: Date.now()
+        });
+
+        res.json({
+            message: 'Payment released to provider',
+            escrowStatus: 'released',
+            releasedAt: payment.releasedAt,
+            payout: {
+                _id: payout._id,
+                referenceNumber: payout.referenceNumber,
+                netAmount: payout.netAmount,
+                payoutStatus: payout.payoutStatus
+            }
+        });
+    } catch (err) {
+        console.error('[Payments] Admin release error:', err.message);
+        res.status(500).json({ message: 'Failed to release payment' });
     }
 });
 

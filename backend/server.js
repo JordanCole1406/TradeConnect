@@ -11,6 +11,17 @@ const jobRoutes = require('./routes/jobs');
 const providerSearchRoutes = require('./routes/providerSearch');
 const quoteRoutes = require('./routes/quotes');
 const paymentRoutes = require('./routes/payments');
+const commissionRoutes = require('./routes/commission');
+const payoutRoutes = require('./routes/payouts');
+const messageRoutes = require('./routes/messages');
+const trackingRoutes = require('./routes/tracking');
+const emergencyRoutes = require('./routes/emergency');
+const reviewRoutes = require('./routes/reviews');
+const ratingRoutes = require('./routes/ratings');
+const backgroundCheckRoutes = require('./routes/backgroundCheck');
+const termsRoutes = require('./routes/terms');
+const violationsRoutes = require('./routes/violations');
+const CommissionConfig = require('./models/CommissionConfig');
 
 const app = express();
 
@@ -30,6 +41,16 @@ app.use('/api/jobs', jobRoutes);
 app.use('/api/providers', providerSearchRoutes);
 app.use('/api/quotes', quoteRoutes);
 app.use('/api/payments', paymentRoutes);
+app.use('/api/commission', commissionRoutes);
+app.use('/api/payouts', payoutRoutes);
+app.use('/api/messages', messageRoutes);
+app.use('/api/tracking', trackingRoutes);
+app.use('/api/emergency', emergencyRoutes);
+app.use('/api/reviews', reviewRoutes);
+app.use('/api/ratings', ratingRoutes);
+app.use('/api/background-check', backgroundCheckRoutes);
+app.use('/api/terms', termsRoutes.router);
+app.use('/api/violations', violationsRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => {
@@ -44,7 +65,10 @@ app.use((err, req, res, next) => {
 
 const PORT = process.env.PORT || 5000;
 
-connectDB().then(() => {
+connectDB().then(async () => {
+    // Seed default commission config if none exists
+    await CommissionConfig.seedDefault();
+
     app.listen(PORT, () => {
         console.log(`[Server] Running on port ${PORT}`);
     });

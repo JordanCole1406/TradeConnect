@@ -55,6 +55,21 @@ const quoteSchema = new mongoose.Schema({
         type: Date,
         default: () => new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
     },
+    estimatedCommission: {
+        type: Number,
+        default: 0,
+        min: [0, 'Commission cannot be negative']
+    },
+    estimatedCommissionRate: {
+        type: Number,
+        default: 0,
+        min: [0, 'Commission rate cannot be negative']
+    },
+    providerNetAmount: {
+        type: Number,
+        default: 0,
+        min: [0, 'Net amount cannot be negative']
+    },
     status: {
         type: String,
         enum: ['Pending', 'Accepted', 'Declined', 'Withdrawn', 'Expired'],

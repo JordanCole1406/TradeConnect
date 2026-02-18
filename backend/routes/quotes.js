@@ -3,6 +3,8 @@ const Quote = require('../models/Quote');
 const Job = require('../models/Job');
 const ProviderProfile = require('../models/ProviderProfile');
 const VerificationRequest = require('../models/VerificationRequest');
+const CommissionConfig = require('../models/CommissionConfig');
+const Message = require('../models/Message');
 const { protect } = require('../middleware/auth');
 const { providerOnly } = require('../middleware/providerOnly');
 const { customerOnly } = require('../middleware/customerOnly');
@@ -153,6 +155,11 @@ router.post('/submit', protect, providerOnly, verifiedProvider, async (req, res)
 
         const cleanNotes = notes ? notes.trim().substring(0, 1000) : '';
 
+        // Calculate estimated commission
+        const commissionRate = await CommissionConfig.getCurrentRate();
+        const estimatedCommission = Math.round(totalAmount * commissionRate * 100) / 100;
+        const providerNetAmount = Math.round((totalAmount - estimatedCommission) * 100) / 100;
+
         const quote = new Quote({
             jobId,
             providerId: req.user._id,
@@ -161,6 +168,9 @@ router.post('/submit', protect, providerOnly, verifiedProvider, async (req, res)
             labourCost: parsedLabour,
             materialsCost: parsedMaterials,
             totalAmount,
+            estimatedCommission,
+            estimatedCommissionRate: commissionRate,
+            providerNetAmount,
             estimatedDuration: estimatedDuration.trim(),
             availableDate: parsedAvailableDate,
             notes: cleanNotes,
@@ -178,6 +188,9 @@ router.post('/submit', protect, providerOnly, verifiedProvider, async (req, res)
                 labourCost: quote.labourCost,
                 materialsCost: quote.materialsCost,
                 totalAmount: quote.totalAmount,
+                estimatedCommission: quote.estimatedCommission,
+                estimatedCommissionRate: quote.estimatedCommissionRate,
+                providerNetAmount: quote.providerNetAmount,
                 estimatedDuration: quote.estimatedDuration,
                 availableDate: quote.availableDate,
                 notes: quote.notes,
@@ -230,6 +243,9 @@ router.get('/my-quotes', protect, providerOnly, async (req, res) => {
                     labourCost: q.labourCost,
                     materialsCost: q.materialsCost,
                     totalAmount: q.totalAmount,
+                    estimatedCommission: q.estimatedCommission || 0,
+                    estimatedCommissionRate: q.estimatedCommissionRate || 0,
+                    providerNetAmount: q.providerNetAmount || q.totalAmount,
                     estimatedDuration: q.estimatedDuration,
                     availableDate: q.availableDate,
                     notes: q.notes,
@@ -303,6 +319,12 @@ router.put('/:id/edit', protect, providerOnly, async (req, res) => {
 
         quote.totalAmount = quote.calloutFee + quote.labourCost + quote.materialsCost;
 
+        // Recalculate commission estimates
+        const commissionRate = await CommissionConfig.getCurrentRate();
+        quote.estimatedCommission = Math.round(quote.totalAmount * commissionRate * 100) / 100;
+        quote.estimatedCommissionRate = commissionRate;
+        quote.providerNetAmount = Math.round((quote.totalAmount - quote.estimatedCommission) * 100) / 100;
+
         if (estimatedDuration !== undefined) {
             if (!estimatedDuration.trim()) {
                 return res.status(400).json({ message: 'Estimated duration is required', field: 'quoteEstimatedDuration' });
@@ -336,6 +358,9 @@ router.put('/:id/edit', protect, providerOnly, async (req, res) => {
                 labourCost: quote.labourCost,
                 materialsCost: quote.materialsCost,
                 totalAmount: quote.totalAmount,
+                estimatedCommission: quote.estimatedCommission,
+                estimatedCommissionRate: quote.estimatedCommissionRate,
+                providerNetAmount: quote.providerNetAmount,
                 estimatedDuration: quote.estimatedDuration,
                 availableDate: quote.availableDate,
                 notes: quote.notes,
@@ -410,6 +435,8 @@ router.get('/job/:jobId', protect, customerOnly, async (req, res) => {
                     labourCost: q.labourCost,
                     materialsCost: q.materialsCost,
                     totalAmount: q.totalAmount,
+                    estimatedCommission: q.estimatedCommission || 0,
+                    estimatedCommissionRate: q.estimatedCommissionRate || 0,
                     estimatedDuration: q.estimatedDuration,
                     availableDate: q.availableDate,
                     notes: q.notes,
@@ -456,6 +483,9 @@ router.put('/:id/accept', protect, customerOnly, async (req, res) => {
         // Move job to Awaiting Payment — payment gate before In Progress
         job.status = 'Awaiting Payment';
         await job.save();
+
+        // Create system message to unlock the chat
+        await Message.createSystemMessage(quote.jobId, 'Quote accepted — you can now message each other.');
 
         res.json({
             message: 'Quote accepted. Please complete payment to confirm the job.',

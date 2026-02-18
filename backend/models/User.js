@@ -29,6 +29,26 @@ const userSchema = new mongoose.Schema({
         trim: true,
         default: ''
     },
+    isSuspended: {
+        type: Boolean,
+        default: false
+    },
+    termsAcceptedVersion: {
+        type: String,
+        default: ''
+    },
+    isRestricted: {
+        type: Boolean,
+        default: false
+    },
+    restrictedAt: {
+        type: Date,
+        default: null
+    },
+    restrictionReason: {
+        type: String,
+        default: ''
+    },
     createdAt: {
         type: Date,
         default: Date.now

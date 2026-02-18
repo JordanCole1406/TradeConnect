@@ -1,7 +1,9 @@
 const express = require('express');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const TermsAcceptance = require('../models/TermsAcceptance');
 const { protect } = require('../middleware/auth');
+const { CURRENT_TERMS_VERSION } = require('./terms');
 
 const router = express.Router();
 
@@ -47,14 +49,28 @@ router.post('/signup', async (req, res) => {
             return res.status(400).json({ message: 'User type must be customer or provider', field: 'userType' });
         }
 
+        // Terms acceptance is required
+        const { termsAccepted } = req.body;
+        if (termsAccepted !== true) {
+            return res.status(400).json({ message: 'You must accept the Terms & Conditions to create an account', field: 'termsAccepted' });
+        }
+
         // Check for existing user
         const existingUser = await User.findOne({ email: email.toLowerCase() });
         if (existingUser) {
             return res.status(409).json({ message: 'An account with this email already exists', field: 'email' });
         }
 
-        // Create user
-        const user = await User.create({ email, password, userType });
+        // Create user with terms version already accepted
+        const user = await User.create({ email, password, userType, termsAcceptedVersion: CURRENT_TERMS_VERSION });
+
+        // Record terms acceptance for audit trail
+        await TermsAcceptance.create({
+            userId: user._id,
+            termsVersion: CURRENT_TERMS_VERSION,
+            ipAddress: req.ip || req.connection.remoteAddress || '',
+            userAgent: req.headers['user-agent'] || ''
+        });
 
         // Generate token and respond
         const token = generateToken(user);
@@ -64,7 +80,10 @@ router.post('/signup', async (req, res) => {
                 id: user._id,
                 email: user.email,
                 userType: user.userType,
-                name: user.name
+                name: user.name,
+                termsAcceptedVersion: user.termsAcceptedVersion,
+                isSuspended: user.isSuspended,
+                isRestricted: user.isRestricted
             }
         });
     } catch (err) {
@@ -106,7 +125,10 @@ router.post('/login', async (req, res) => {
                 id: user._id,
                 email: user.email,
                 userType: user.userType,
-                name: user.name
+                name: user.name,
+                termsAcceptedVersion: user.termsAcceptedVersion,
+                isSuspended: user.isSuspended,
+                isRestricted: user.isRestricted
             }
         });
     } catch (err) {
@@ -122,7 +144,10 @@ router.get('/me', protect, async (req, res) => {
             id: req.user._id,
             email: req.user.email,
             userType: req.user.userType,
-            name: req.user.name
+            name: req.user.name,
+            termsAcceptedVersion: req.user.termsAcceptedVersion,
+            isSuspended: req.user.isSuspended,
+            isRestricted: req.user.isRestricted
         }
     });
 });
